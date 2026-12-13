@@ -3,23 +3,21 @@ import '@fontsource/vt323';
 import './styles.css';
 import { createStage } from './webgl/stage.js';
 import { createPixelReveal } from './webgl/pixel-reveal/pixelReveal.js';
-import { createAsciiText } from './webgl/ascii-text/asciiText.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { createArtTexture } from './lib/artTexture.js';
 import { loadTexture } from './lib/loadTexture.js';
 import { renderTextImage } from './lib/renderTextImage.js';
-import { sampleImagePoints } from './lib/sampleImagePoints.js';
 import { setupMenu } from './ui/menu.js';
 
 /**
- * Hero text, drawn on a canvas of HERO_CANVAS size and read every HERO_SAMPLE_STEP px.
- * Press Start 2P advances 1em per character: 18 characters x 125px = 2250px fits in 2400px.
+ * Hero text, drawn on a canvas of HERO_CANVAS size. The background boxes read this canvas,
+ * so every box inside a letter shows a glyph.
+ * Press Start 2P advances 1em per character: 5 characters x 380px = 1900px fits in 2000px.
  */
-const HERO_LINES = ['SITUATION NORMAL :', 'ALL FUCKED UP'];
-const HERO_CANVAS = { width: 2400, height: 440 };
-const HERO_FONT = '400 125px "Press Start 2P"';
-const HERO_SAMPLE_STEP = 8;
+const HERO_LINES = ['SNAFU'];
+const HERO_CANVAS = { width: 2000, height: 400 };
+const HERO_FONT = '400 380px "Press Start 2P"';
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
 const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
@@ -55,15 +53,6 @@ async function setupWork(stage, reducedMotion) {
   );
 }
 
-function setupHero(stage, options) {
-  const element = document.querySelector('#hero-type');
-  element.style.aspectRatio = `${HERO_CANVAS.width} / ${HERO_CANVAS.height}`;
-  const imageData = renderTextImage(HERO_LINES, HERO_CANVAS.width, HERO_CANVAS.height, HERO_FONT);
-  const sample = sampleImagePoints(imageData, HERO_SAMPLE_STEP, Math.random);
-  const text = createAsciiText(element, sample, options);
-  stage.add(text.points, text.update);
-}
-
 async function main() {
   setupMenu(document.querySelector('.menu-button'), document.querySelector('#menu'));
 
@@ -82,10 +71,16 @@ async function main() {
   const work = setupWork(stage, reducedMotion);
   await loadCanvasFonts();
 
-  const options = { glyphs: createGlyphUniforms(), pixelRatio: stage.pixelRatio, reducedMotion };
-  const city = createCityLife(options);
-  stage.add(city.mesh, city.update);
-  setupHero(stage, options);
+  const heroElement = document.querySelector('#hero-type');
+  heroElement.style.aspectRatio = `${HERO_CANVAS.width} / ${HERO_CANVAS.height}`;
+  const heroMask = renderTextImage(HERO_LINES, HERO_CANVAS.width, HERO_CANVAS.height, HERO_FONT);
+
+  const grid = createCityLife({
+    glyphs: createGlyphUniforms(),
+    reducedMotion,
+    hero: { element: heroElement, mask: heroMask },
+  });
+  stage.add(grid.mesh, grid.update);
 
   await work;
 }

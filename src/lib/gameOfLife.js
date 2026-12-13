@@ -58,6 +58,32 @@ export function stepLife(grid, maxAge) {
 }
 
 /**
+ * Return a new grid with random live cells inside a box, so Game of Life gets dense material to work on.
+ * Pure function: the random source is passed in. The box wraps around the grid edges.
+ * @param {LifeGrid} grid
+ * @param {number} left
+ * @param {number} top
+ * @param {number} width
+ * @param {number} height
+ * @param {number} density  share of cells that become alive, 0..1
+ * @param {() => number} random
+ * @returns {LifeGrid}
+ */
+export function placeRandomSoup(grid, left, top, width, height, density, random) {
+  const alive = grid.alive.slice();
+  const age = grid.age.slice();
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (random() >= density) continue;
+      const index = ((top + y) % grid.rows) * grid.columns + ((left + x) % grid.columns);
+      alive[index] = 1;
+      age[index] = 0;
+    }
+  }
+  return { ...grid, alive, age };
+}
+
+/**
  * Return a new grid with the pattern added at (left, top), optionally mirrored to change its direction.
  * @param {LifeGrid} grid
  * @param {Pattern} pattern
