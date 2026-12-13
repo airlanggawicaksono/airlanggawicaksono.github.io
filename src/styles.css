@@ -190,10 +190,10 @@ main,
   overflow: visible;
   clip-path: none;
   white-space: normal;
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
   font-size: clamp(64px, 16vw, 240px);
   font-style: italic;
-  font-weight: 700;
+  font-weight: 900;
   letter-spacing: -0.04em;
   line-height: 1;
   text-align: center;

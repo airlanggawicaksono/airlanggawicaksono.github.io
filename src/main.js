@@ -1,5 +1,6 @@
 import '@fontsource/press-start-2p';
 import '@fontsource/vt323';
+import '@fontsource/archivo/900-italic.css';
 import './styles.css';
 import { createStage } from './webgl/stage.js';
 import { createPixelReveal } from './webgl/pixel-reveal/pixelReveal.js';
@@ -13,12 +14,11 @@ import { setupMenu } from './ui/menu.js';
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
  * so every box inside a letter shows a glyph.
- * Bold italic system sans (Helvetica on Mac, Arial on Windows), letter spacing 0 (the canvas default).
- * Arial Bold advances about 3.44em for SNAFU: 3.44 x 400px = 1376px fits in 1600px.
+ * Font: Archivo 900 italic (SIL Open Font License), bundled from @fontsource/archivo.
  */
 const HERO_LINES = ['SNAFU'];
 const HERO_LINE_HEIGHT = 400;
-const HERO_FONT = 'italic 700 400px "Helvetica Neue", Helvetica, Arial, sans-serif';
+const HERO_FONT = 'italic 900 400px "Archivo"';
 /** Negative spacing (-0.04em of 400px) pulls the letters together; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '-16px';
 
