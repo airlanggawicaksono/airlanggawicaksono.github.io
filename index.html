@@ -10,14 +10,21 @@
     <canvas id="stage" aria-hidden="true"></canvas>
 
     <header class="topbar">
-      <span class="brand">personal_web</span>
-      <nav>
-        <a href="#work">Work</a>
-        <a href="#contact">Contact</a>
-      </nav>
+      <a class="brand" href="#top">personal_web</a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     </header>
 
-    <main>
+    <nav id="menu" class="menu" aria-label="Main menu">
+      <ol>
+        <li><a href="#work"><span>01</span>Work</a></li>
+        <li><a href="#services"><span>02</span>Services</a></li>
+        <li><a href="#about"><span>03</span>About</a></li>
+        <li><a href="#contact"><span>04</span>Contact</a></li>
+      </ol>
+      <p class="menu-note">MVP / photos from Lorem Picsum and Unsplash</p>
+    </nav>
+
+    <main id="top">
       <section class="hero">
         <div id="logo" class="logo" role="img" aria-label="PW logo">
           <img class="logo-fallback" src="/assets/icon.svg" alt="" />
@@ -33,36 +40,92 @@
         <h2>Selected work</h2>
 
         <article class="work-item">
-          <figure data-reveal data-label="01"></figure>
+          <figure data-reveal data-label="01" data-image="https://picsum.photos/id/1015/1200/800"></figure>
           <div class="work-meta">
-            <span class="index">01</span>
-            <h3>Project one</h3>
-            <p>Placeholder text. Replace it with a real project.</p>
+            <span class="index">01 / Film</span>
+            <h3>River Lines</h3>
+            <p>A short travel film about water, light and slow camera moves.</p>
           </div>
         </article>
 
         <article class="work-item">
-          <figure data-reveal data-label="02"></figure>
+          <figure data-reveal data-label="02" data-image="https://picsum.photos/id/1039/1200/800"></figure>
           <div class="work-meta">
-            <span class="index">02</span>
-            <h3>Project two</h3>
-            <p>Placeholder text. Replace it with a real project.</p>
+            <span class="index">02 / Web</span>
+            <h3>Falling Water</h3>
+            <p>An interactive landing page where the scroll drives the video.</p>
           </div>
         </article>
 
         <article class="work-item">
-          <figure data-reveal data-label="03"></figure>
+          <figure data-reveal data-label="03" data-image="https://picsum.photos/id/1043/1200/800"></figure>
           <div class="work-meta">
-            <span class="index">03</span>
-            <h3>Project three</h3>
-            <p>Placeholder text. Replace it with a real project.</p>
+            <span class="index">03 / Brand</span>
+            <h3>Quiet Forms</h3>
+            <p>A visual identity built from a grid of pixels and one accent color.</p>
+          </div>
+        </article>
+
+        <article class="work-item">
+          <figure data-reveal data-label="04" data-image="https://picsum.photos/id/1067/1200/800"></figure>
+          <div class="work-meta">
+            <span class="index">04 / WebGL</span>
+            <h3>City Signal</h3>
+            <p>A real-time shader experiment that turns street photos into noise.</p>
+          </div>
+        </article>
+
+        <article class="work-item">
+          <figure data-reveal data-label="05" data-image="https://picsum.photos/id/1084/1200/800"></figure>
+          <div class="work-meta">
+            <span class="index">05 / Social</span>
+            <h3>Cold Coast</h3>
+            <p>A series of vertical clips for social media, cut to a fixed rhythm.</p>
           </div>
         </article>
       </section>
 
+      <section id="services" class="services">
+        <h2>Services</h2>
+        <ol class="service-list">
+          <li>
+            <span class="index">01</span>
+            <h3>Creative direction</h3>
+            <p>Concept, visual language and the story behind a project.</p>
+          </li>
+          <li>
+            <span class="index">02</span>
+            <h3>Web development</h3>
+            <p>Fast sites with Vite, Three.js and custom shaders.</p>
+          </li>
+          <li>
+            <span class="index">03</span>
+            <h3>Motion</h3>
+            <p>Animation for the web, from scroll effects to full intros.</p>
+          </li>
+          <li>
+            <span class="index">04</span>
+            <h3>Backend and data</h3>
+            <p>APIs, databases and the tools that keep a site running.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="about" class="about">
+        <h2>About</h2>
+        <p class="about-text">
+          I build websites where code and images work together. This page is an MVP: the photos and the texts are
+          placeholders, the effects are real.
+        </p>
+      </section>
+
       <footer id="contact" class="footer">
         <h2>Let's talk.</h2>
-        <p>hello@example.com</p>
+        <p class="mail">hello@example.com</p>
+        <p class="credits">
+          Photos: <a href="https://picsum.photos" target="_blank" rel="noopener">Lorem Picsum</a>, originally from
+          <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>.
+        </p>
       </footer>
     </main>
 
