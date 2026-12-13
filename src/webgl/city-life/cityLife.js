@@ -14,10 +14,10 @@ const LIFE_STEPS_PER_SECOND = 8;
 /** A cell alive for this many steps dies, so still shapes disappear. */
 const MAX_AGE = 48;
 /** Share of all cells alive when the page opens. */
-const START_DENSITY = 0.22;
-const SPAWN_MIN_SECONDS = 0.3;
-const SPAWN_MAX_SECONDS = 0.9;
-const SOUP = { width: 14, height: 10, density: 0.4 };
+const START_DENSITY = 0.05;
+const SPAWN_MIN_SECONDS = 1.2;
+const SPAWN_MAX_SECONDS = 3.0;
+const SOUP = { width: 10, height: 8, density: 0.3 };
 /** Share of the brightness a dead cell keeps per step. */
 const TRAIL_FADE = 0.8;
 const PATTERN_LIST = Object.values(PATTERNS);

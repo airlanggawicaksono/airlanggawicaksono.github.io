@@ -23,6 +23,9 @@ const float LIFE_GLYPH_RATE = 14.0;
 const float HERO_CALM_RATE = 6.0;
 const float HERO_SCRAMBLE_RATE = 40.0;
 const float POINTER_RADIUS = 90.0;
+// Game of Life glyphs are gray and the hero boxes are lighter, so the hero text stays readable.
+const float LIFE_BRIGHTNESS = 0.45;
+const vec3 HERO_BOX_COLOR = vec3(0.22);
 const float POINTER_GLYPH_ALPHA = 0.35;
 
 void main() {
@@ -62,13 +65,13 @@ void main() {
     // Hero text: a white glyph that keeps changing; near the pointer it changes faster and some boxes invert.
     float mask = glyphMask(glyphIndex(seed, uTime, mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, near)), local) * box;
     float isInverted = step(glyphHash(seed * 7.0 + floor(uTime * 10.0)), near * 0.5);
-    vec3 normal = mix(color, vec3(1.0), mask);
+    vec3 normal = mix(HERO_BOX_COLOR * box, vec3(1.0), mask);
     vec3 inverted = mix(vec3(box), vec3(0.0), mask);
     color = mix(normal, inverted, isInverted);
   } else if (life > 0.01) {
     // Live Game of Life cells: fast-changing white glyphs with a fading trail.
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), local) * box;
-    color = mix(color, vec3(1.0), mask * life);
+    color = mix(color, vec3(LIFE_BRIGHTNESS), mask * life);
   } else if (near > 0.01) {
     // Empty boxes near the pointer show a faint glyph.
     float mask = glyphMask(glyphIndex(seed, uTime, HERO_SCRAMBLE_RATE), local) * box;
