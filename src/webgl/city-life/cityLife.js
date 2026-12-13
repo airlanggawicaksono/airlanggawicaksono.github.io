@@ -1,4 +1,4 @@
-import { DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
@@ -23,13 +23,15 @@ const TRAIL_FADE = 0.8;
 const PATTERN_LIST = Object.values(PATTERNS);
 
 const INTRO_SECONDS = 1.2;
-const POINTER_FOLLOW_SPEED = 10;
-const STRENGTH_FOLLOW_SPEED = 3;
+/** Rings that can run at the same time; a new ring replaces the oldest one. */
+const RIPPLE_COUNT = 10;
+/** A new ring starts when the pointer has moved this many CSS pixels since the last ring. */
+const RIPPLE_STEP = 28;
 
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
  * a hero text pixel (a changing glyph), a live Game of Life cell (a changing glyph) or a town cell.
- * The simulation runs on the CPU; the shader draws every box from one data texture.
+ * Pointer moves leave small water ripples. The simulation runs on the CPU; the shader draws every box.
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
  *           hero: { element: HTMLElement, mask: ImageData } }} options
  */
@@ -39,9 +41,13 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
   heroMask.minFilter = NearestFilter;
   heroMask.needsUpdate = true;
 
+  /** Ring centers in page CSS pixels (y down) and start time in seconds; time -1 = unused. */
+  const ripples = Array.from({ length: RIPPLE_COUNT }, () => new Vector3(0, 0, -1));
+
   const material = new ShaderMaterial({
     vertexShader,
     fragmentShader: `${glyphChunk}\n${fragmentShader}`,
+    defines: { RIPPLE_COUNT },
     depthTest: false,
     depthWrite: false,
     uniforms: {
@@ -54,8 +60,7 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
       uScroll: { value: 0 },
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
-      uPointer: { value: new Vector2(-1e5, -1e5) },
-      uPointerStrength: { value: 0 },
+      uRipples: { value: ripples },
       uTime: { value: 0 },
     },
   });
@@ -63,24 +68,21 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
   mesh.renderOrder = -1;
   mesh.frustumCulled = false;
 
-  const pointer = { x: -1e5, y: -1e5, isInside: false };
+  let nextRipple = 0;
+  let lastRipple = { x: -1e5, y: -1e5 };
   /** @param {PointerEvent} event */
-  function trackPointer(event) {
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-    pointer.isInside = true;
+  function addRipple(event) {
+    if (reducedMotion) return;
+    const x = event.clientX;
+    const y = event.clientY + window.scrollY;
+    if (Math.hypot(x - lastRipple.x, y - lastRipple.y) < RIPPLE_STEP) return;
+    lastRipple = { x, y };
+    // Same clock as the frame time the shader receives (requestAnimationFrame time in seconds).
+    ripples[nextRipple].set(x, y, performance.now() / 1000);
+    nextRipple = (nextRipple + 1) % RIPPLE_COUNT;
   }
-  /** @param {PointerEvent} event */
-  function releaseTouch(event) {
-    if (event.pointerType !== 'mouse') pointer.isInside = false;
-  }
-  window.addEventListener('pointermove', trackPointer, { passive: true });
-  window.addEventListener('pointerdown', trackPointer, { passive: true });
-  window.addEventListener('pointerup', releaseTouch);
-  window.addEventListener('pointercancel', releaseTouch);
-  window.addEventListener('pointerout', (event) => {
-    if (!event.relatedTarget) pointer.isInside = false;
-  });
+  window.addEventListener('pointermove', addRipple, { passive: true });
+  window.addEventListener('pointerdown', addRipple, { passive: true });
 
   /**
    * @type {{ width: number, height: number, cellSize: number, data: Uint8Array, texture: DataTexture,
@@ -166,11 +168,6 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
 
     if (reducedMotion) return;
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
-
-    uniforms.uPointer.value.lerp(new Vector2(pointer.x, pointer.y), Math.min(1, delta * POINTER_FOLLOW_SPEED));
-    const targetStrength = pointer.isInside ? 1 : 0;
-    uniforms.uPointerStrength.value +=
-      (targetStrength - uniforms.uPointerStrength.value) * Math.min(1, delta * STRENGTH_FOLLOW_SPEED);
 
     spawnTimer -= delta;
     if (spawnTimer <= 0) {

@@ -13,11 +13,12 @@ import { setupMenu } from './ui/menu.js';
 /**
  * Hero text, drawn on a canvas of HERO_CANVAS size. The background boxes read this canvas,
  * so every box inside a letter shows a glyph.
- * Press Start 2P advances 1em per character: 5 characters x 380px = 1900px fits in 2000px.
+ * Bold italic system sans (Helvetica on Mac, Arial on Windows), letter spacing 0 (the canvas default).
+ * Arial Bold advances about 3.44em for SNAFU: 3.44 x 400px = 1376px fits in 1600px.
  */
 const HERO_LINES = ['SNAFU'];
-const HERO_CANVAS = { width: 2000, height: 400 };
-const HERO_FONT = '400 380px "Press Start 2P"';
+const HERO_CANVAS = { width: 1600, height: 400 };
+const HERO_FONT = 'italic 700 400px "Helvetica Neue", Helvetica, Arial, sans-serif';
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
 const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
