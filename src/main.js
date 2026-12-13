@@ -1,5 +1,6 @@
+import '@fontsource/press-start-2p';
+import '@fontsource/vt323';
 import './styles.css';
-import { Color, LinearSRGBColorSpace } from 'three';
 import { createStage } from './webgl/stage.js';
 import { createPixelReveal } from './webgl/pixel-reveal/pixelReveal.js';
 import { createAsciiText } from './webgl/ascii-text/asciiText.js';
@@ -11,16 +12,20 @@ import { renderTextImage } from './lib/renderTextImage.js';
 import { sampleImagePoints } from './lib/sampleImagePoints.js';
 import { setupMenu } from './ui/menu.js';
 
-/** Hero text, drawn on a canvas of HERO_CANVAS size and read every HERO_SAMPLE_STEP px. */
+/**
+ * Hero text, drawn on a canvas of HERO_CANVAS size and read every HERO_SAMPLE_STEP px.
+ * Press Start 2P advances 1em per character: 18 characters x 125px = 2250px fits in 2400px.
+ */
 const HERO_LINES = ['SITUATION NORMAL :', 'ALL FUCKED UP'];
-const HERO_CANVAS = { width: 2400, height: 720 };
-const HERO_FONT = '400 300px Impact, "Arial Narrow Bold", "Arial Black", sans-serif';
-const HERO_SAMPLE_STEP = 14;
+const HERO_CANVAS = { width: 2400, height: 440 };
+const HERO_FONT = '400 125px "Press Start 2P"';
+const HERO_SAMPLE_STEP = 8;
 
-/** The CSS token --accent as raw sRGB values, because the custom shaders write colors unchanged. */
-function readAccentColor() {
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-  return new Color().setStyle(value, LinearSRGBColorSpace);
+/** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
+const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
+
+function loadCanvasFonts() {
+  return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
 }
 
 /**
@@ -50,8 +55,7 @@ async function setupWork(stage, reducedMotion) {
   );
 }
 
-async function setupHero(stage, options) {
-  await document.fonts.ready;
+function setupHero(stage, options) {
   const element = document.querySelector('#hero-type');
   element.style.aspectRatio = `${HERO_CANVAS.width} / ${HERO_CANVAS.height}`;
   const imageData = renderTextImage(HERO_LINES, HERO_CANVAS.width, HERO_CANVAS.height, HERO_FONT);
@@ -74,18 +78,16 @@ async function main() {
     return;
   }
 
-  const options = {
-    glyphs: createGlyphUniforms(),
-    accent: readAccentColor(),
-    pixelRatio: stage.pixelRatio,
-    reducedMotion,
-  };
+  // Photos start loading now; the glyph atlas and the hero text wait for the fonts.
+  const work = setupWork(stage, reducedMotion);
+  await loadCanvasFonts();
 
+  const options = { glyphs: createGlyphUniforms(), pixelRatio: stage.pixelRatio, reducedMotion };
   const city = createCityLife(options);
   stage.add(city.mesh, city.update);
+  setupHero(stage, options);
 
-  // Hero text and photos load at the same time; the text does not wait for the photos.
-  await Promise.all([setupHero(stage, options), setupWork(stage, reducedMotion)]);
+  await work;
 }
 
 main();

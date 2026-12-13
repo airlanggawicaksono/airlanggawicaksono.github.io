@@ -4,19 +4,21 @@ import vertexShader from './ascii.vert.glsl?raw';
 import fragmentShader from './ascii.frag.glsl?raw';
 import { rectToStage } from '../../lib/rectToStage.js';
 
-const INTRO_SECONDS = 1.8;
+const INTRO_SECONDS = 1.2;
+/** Glyph size as a share of its grid cell; above 1 the glyphs overlap a little, so the text looks denser. */
+const GLYPH_SCALE = 1.4;
 const MOUSE_FOLLOW_SPEED = 10;
 const STRENGTH_FOLLOW_SPEED = 3;
 
 /**
  * Text drawn as points; every point is an ASCII glyph that keeps changing.
- * Glyphs fly in on load. Near the mouse or finger they move away, change faster and turn to the accent color.
+ * Glyphs slide in on load. Near the mouse or finger they move a little away and change faster.
  * @param {HTMLElement} element  element that holds the text, same aspect ratio as the sampled image
  * @param {import('../../lib/sampleImagePoints.js').ImagePoints} sample
- * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, accent: import('three').Color,
- *           pixelRatio: number, reducedMotion: boolean }} options
+ * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, pixelRatio: number,
+ *           reducedMotion: boolean }} options
  */
-export function createAsciiText(element, sample, { glyphs, accent, pixelRatio, reducedMotion }) {
+export function createAsciiText(element, sample, { glyphs, pixelRatio, reducedMotion }) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(sample.positions, 3));
   geometry.setAttribute('aSeed', new BufferAttribute(sample.seeds, 1));
@@ -35,7 +37,6 @@ export function createAsciiText(element, sample, { glyphs, accent, pixelRatio, r
       uPixelRatio: { value: pixelRatio },
       uMouse: { value: new Vector2(1e5, 1e5) },
       uMouseStrength: { value: 0 },
-      uAccent: { value: accent },
     },
   });
 
@@ -75,7 +76,7 @@ export function createAsciiText(element, sample, { glyphs, accent, pixelRatio, r
     const uniforms = material.uniforms;
     uniforms.uTime.value = time;
     uniforms.uSize.value.set(box.width, box.height);
-    uniforms.uPointSize.value = box.width / sample.columns;
+    uniforms.uPointSize.value = (box.width / sample.columns) * GLYPH_SCALE;
     if (!reducedMotion) {
       uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
     }

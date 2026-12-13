@@ -4,7 +4,7 @@ import { CanvasTexture, Vector2 } from 'three';
 const GLYPHS = '@#%&$*+=-:.!?/013457ABEFJKPRTX<>';
 const ATLAS_COLUMNS = 8;
 const CELL_SIZE = 64;
-const FONT = '700 50px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const FONT = '400 56px "VT323", ui-monospace, monospace';
 
 /**
  * @typedef {object} GlyphUniforms  uniforms read by src/webgl/shared/glyph.glsl

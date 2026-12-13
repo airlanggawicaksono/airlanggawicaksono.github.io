@@ -3,15 +3,16 @@ uniform vec2 uGrid;        // columns, rows
 uniform vec2 uViewport;    // CSS pixels
 uniform float uCellSize;   // CSS pixels
 uniform float uTime;
-uniform vec3 uAccent;
 
 varying vec2 vUv;
 
-const vec3 GRID_COLOR = vec3(0.075);
-const vec3 ROAD_COLOR = vec3(0.16);
-const vec3 BUILDING_COLOR = vec3(0.12);
+// Black and white only: every color is a gray between pitch black and bright white.
+const vec3 GRID_COLOR = vec3(0.07);
+const vec3 ROAD_COLOR = vec3(0.18);
+const vec3 BUILDING_COLOR = vec3(0.11);
 const vec3 WINDOW_OFF_COLOR = vec3(0.14);
-const vec3 WINDOW_ON_COLOR = vec3(0.62, 0.52, 0.3);
+const vec3 WINDOW_ON_COLOR = vec3(0.85);
+const vec3 LIFE_COLOR = vec3(1.0);
 const float WINDOW_ON_SHARE = 0.25;
 const float LIFE_GLYPH_RATE = 14.0;
 
@@ -48,10 +49,10 @@ void main() {
     alpha = max(alpha, box);
   }
 
-  // Live Game of Life cells are fast-changing ASCII glyphs in the accent color.
+  // Live Game of Life cells are fast-changing white ASCII glyphs.
   if (life > 0.01) {
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), local);
-    color = mix(color, uAccent, mask);
+    color = mix(color, LIFE_COLOR, mask);
     alpha = max(alpha, mask * life);
   }
 

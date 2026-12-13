@@ -5,7 +5,7 @@ import fragmentShader from './city.frag.glsl?raw';
 import { generateCityMap } from '../../lib/city.js';
 import { PATTERNS, createLifeGrid, placePattern, stepLife } from '../../lib/gameOfLife.js';
 
-const CELL_SIZE = 14;
+const CELL_SIZE = 10;
 const LIFE_STEPS_PER_SECOND = 8;
 /** A cell alive for this many steps dies, so still shapes disappear. */
 const MAX_AGE = 48;
@@ -18,9 +18,9 @@ const PATTERN_LIST = Object.values(PATTERNS);
 /**
  * Full-screen background: a grid with small pixel towns and a sparse Game of Life drawn as ASCII glyphs.
  * The simulation runs on the CPU; the shader draws every cell from one data texture.
- * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, accent: import('three').Color, reducedMotion: boolean }} options
+ * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean }} options
  */
-export function createCityLife({ glyphs, accent, reducedMotion }) {
+export function createCityLife({ glyphs, reducedMotion }) {
   const material = new ShaderMaterial({
     vertexShader,
     fragmentShader: `${glyphChunk}\n${fragmentShader}`,
@@ -34,7 +34,6 @@ export function createCityLife({ glyphs, accent, reducedMotion }) {
       uViewport: { value: new Vector2(1, 1) },
       uCellSize: { value: CELL_SIZE },
       uTime: { value: 0 },
-      uAccent: { value: accent },
     },
   });
   const mesh = new Mesh(new PlaneGeometry(1, 1), material);

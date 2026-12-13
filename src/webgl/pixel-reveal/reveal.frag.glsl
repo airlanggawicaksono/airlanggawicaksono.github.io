@@ -6,9 +6,10 @@ uniform float uSeed;
 
 varying vec2 vUv;
 
-const float REVEAL_CELL = 24.0;   // size of the cells that appear one by one
-const float MAX_BLOCK = 48.0;     // pixel size at the start of the reveal
-const vec3 FLASH_COLOR = vec3(0.49, 0.83, 0.99);
+const float REVEAL_CELL = 12.0;   // size of the cells that appear one by one
+const float MAX_BLOCK = 24.0;     // pixel size at the start of the reveal
+const vec3 FLASH_COLOR = vec3(1.0);
+const vec3 LUMINANCE = vec3(0.299, 0.587, 0.114);
 
 float hash(vec2 point) {
   point = fract(point * vec2(123.34, 456.21));
@@ -39,9 +40,10 @@ void main() {
   float block = mix(MAX_BLOCK, 1.0, smoothstep(0.35, 1.0, progress));
   vec2 blockUv = (floor(pixel / block) + 0.5) * block / uSize;
   vec2 sampleUv = block <= 1.01 ? vUv : blockUv;
-  vec3 color = texture2D(uTexture, coverUv(sampleUv)).rgb;
+  // Black and white only: the photo is shown as grays.
+  vec3 color = vec3(dot(texture2D(uTexture, coverUv(sampleUv)).rgb, LUMINANCE));
 
-  // 3. A cell that just appeared flashes in the accent color, then fades to the image.
+  // 3. A cell that just appeared flashes white, then fades to the image.
   color = mix(FLASH_COLOR, color, smoothstep(0.0, 0.1, lead));
 
   gl_FragColor = vec4(color, 1.0);

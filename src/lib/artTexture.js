@@ -2,9 +2,9 @@ import { CanvasTexture } from 'three';
 
 /** Placeholder palettes [dark, mid, light]. Replace the textures with real images later. */
 const PALETTES = [
-  ['#0b1d3a', '#0284c7', '#7dd3fc'],
-  ['#2a0f1f', '#e11d48', '#fda4af'],
-  ['#0f2a1a', '#16a34a', '#bbf7d0'],
+  ['#000000', '#3a3a3a', '#ffffff'],
+  ['#000000', '#5a5a5a', '#ffffff'],
+  ['#111111', '#2a2a2a', '#dddddd'],
 ];
 
 const WIDTH = 1200;
