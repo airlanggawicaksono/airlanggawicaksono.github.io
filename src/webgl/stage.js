@@ -19,7 +19,8 @@ export function createStage(canvas) {
     antialias: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const pixelRatio = Math.min(window.devicePixelRatio, 2);
+  renderer.setPixelRatio(pixelRatio);
 
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
@@ -65,6 +66,8 @@ export function createStage(canvas) {
   frameId = requestAnimationFrame(frame);
 
   return {
+    /** Device pixels per CSS pixel used by the renderer; point sizes need it. */
+    pixelRatio,
     /**
      * @param {import('three').Object3D} object
      * @param {FrameUpdate} update

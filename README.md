@@ -5,7 +5,8 @@
 Personal site with WebGL pixel effects. Built with Vite and Three.js.
 
 - Work images appear with a noisy pixel reveal while you scroll (`src/webgl/pixel-reveal/`).
-- The logo (`assets/icon.svg`) is rebuilt from pixels that fly in and move away from the mouse (`src/webgl/logo-pixels/`).
+- The hero text is drawn with points; every point is an ASCII glyph that keeps changing and scatters near the mouse or finger (`src/webgl/ascii-text/`).
+- The background is a grid of small pixel towns with a sparse Conway's Game of Life drawn as ASCII glyphs (`src/webgl/city-life/`).
 
 ## Run
 

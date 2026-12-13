@@ -4,7 +4,8 @@
   --muted: #8a8a8f;
   --line: #2a2a2e;
   --accent: #0284c7;
-  --gutter: clamp(16px, 4vw, 48px);
+  --gutter: clamp(16px, 3vw, 40px);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 
@@ -40,20 +41,48 @@ main,
   z-index: 1;
 }
 
+/* Header: four columns of small uppercase text. */
 .topbar {
   position: fixed;
   inset: 0 0 auto 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 20px var(--gutter);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  mix-blend-mode: difference;
   z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gutter);
+  padding: 20px var(--gutter);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  mix-blend-mode: difference;
+}
+
+.topbar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.topbar-right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.topbar a {
+  text-decoration: none;
 }
 
 .brand {
-  text-decoration: none;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 10px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
 }
 
 .menu-button {
@@ -62,9 +91,9 @@ main,
   padding: 0;
   color: inherit;
   font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .menu {
@@ -113,7 +142,7 @@ main,
 
 .menu a span,
 .menu-note {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 13px;
   font-weight: 400;
   color: var(--muted);
@@ -123,45 +152,71 @@ main,
   overflow: hidden;
 }
 
+/* Hero: ASCII text in the center, small texts in the bottom corners. */
 .hero {
+  position: relative;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--gutter);
-  padding: 96px var(--gutter);
+  place-items: center;
+  padding: 120px var(--gutter);
 }
 
-.logo {
-  width: min(80vw, 420px);
-  aspect-ratio: 1;
-  justify-self: center;
+.hero-type {
+  width: min(94vw, 1500px);
+  margin: 0;
 }
 
-.logo-fallback {
-  display: none;
-  width: 100%;
-  height: 100%;
+.hero-type-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.no-webgl .logo-fallback {
+.no-webgl .hero-type-text {
+  position: static;
   display: block;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  font-family: Impact, 'Arial Narrow Bold', sans-serif;
+  font-size: clamp(48px, 10vw, 160px);
+  font-weight: 400;
+  line-height: 0.95;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.hero-corner {
+  position: absolute;
+  bottom: 24px;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hero-corner-left {
+  left: var(--gutter);
+}
+
+.hero-corner-right {
+  right: var(--gutter);
+  max-width: 460px;
+  text-align: right;
 }
 
 .eyebrow,
-.hint,
 .index {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 13px;
   color: var(--muted);
-}
-
-h1 {
-  margin: 16px 0;
-  font-size: clamp(40px, 7vw, 96px);
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  font-weight: 600;
 }
 
 h2 {
@@ -207,23 +262,6 @@ figure {
   line-height: 1.5;
 }
 
-.footer {
-  min-height: 70vh;
-  padding: 96px var(--gutter);
-  border-top: 1px solid var(--line);
-}
-
-.footer .mail {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--accent);
-}
-
-.footer .credits {
-  margin-top: 48px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 .services,
 .about {
   padding: 96px var(--gutter);
@@ -257,6 +295,23 @@ figure {
   line-height: 1.3;
 }
 
+.footer {
+  min-height: 70vh;
+  padding: 96px var(--gutter);
+  border-top: 1px solid var(--line);
+}
+
+.footer .mail {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.footer .credits {
+  margin-top: 48px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -270,13 +325,19 @@ figure {
 }
 
 @media (max-width: 760px) {
-  .service-list {
-    grid-template-columns: minmax(0, 1fr);
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .hero,
+  .topbar-col:nth-child(3),
+  .topbar-right,
+  .hero-corner-right {
+    display: none;
+  }
+
   .work-item,
-  .work-item:nth-child(odd of .work-item) {
+  .work-item:nth-child(odd of .work-item),
+  .service-list {
     grid-template-columns: minmax(0, 1fr);
   }
 

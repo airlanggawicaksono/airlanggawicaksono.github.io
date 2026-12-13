@@ -1,17 +1,27 @@
 import './styles.css';
-import logoUrl from '../assets/icon.svg?url';
+import { Color, LinearSRGBColorSpace } from 'three';
 import { createStage } from './webgl/stage.js';
 import { createPixelReveal } from './webgl/pixel-reveal/pixelReveal.js';
-import { createLogoPixels } from './webgl/logo-pixels/logoPixels.js';
+import { createAsciiText } from './webgl/ascii-text/asciiText.js';
+import { createCityLife } from './webgl/city-life/cityLife.js';
+import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { createArtTexture } from './lib/artTexture.js';
-import { loadImageData } from './lib/loadImageData.js';
 import { loadTexture } from './lib/loadTexture.js';
-import { sampleLogoPixels } from './lib/sampleLogoPixels.js';
+import { renderTextImage } from './lib/renderTextImage.js';
+import { sampleImagePoints } from './lib/sampleImagePoints.js';
 import { setupMenu } from './ui/menu.js';
 
-/** Logo is drawn on a square canvas of this size, then read every LOGO_SAMPLE_STEP px. */
-const LOGO_CANVAS_SIZE = 256;
-const LOGO_SAMPLE_STEP = 4;
+/** Hero text, drawn on a canvas of HERO_CANVAS size and read every HERO_SAMPLE_STEP px. */
+const HERO_LINES = ['SITUATION NORMAL :', 'ALL FUCKED UP'];
+const HERO_CANVAS = { width: 2400, height: 720 };
+const HERO_FONT = '400 300px Impact, "Arial Narrow Bold", "Arial Black", sans-serif';
+const HERO_SAMPLE_STEP = 14;
+
+/** The CSS token --accent as raw sRGB values, because the custom shaders write colors unchanged. */
+function readAccentColor() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  return new Color().setStyle(value, LinearSRGBColorSpace);
+}
 
 /**
  * Photo from data-image, or the placeholder artwork when the photo cannot load.
@@ -40,11 +50,14 @@ async function setupWork(stage, reducedMotion) {
   );
 }
 
-async function setupLogo(stage, reducedMotion) {
-  const imageData = await loadImageData(logoUrl, LOGO_CANVAS_SIZE);
-  const sample = sampleLogoPixels(imageData, LOGO_SAMPLE_STEP, Math.random);
-  const logo = createLogoPixels(document.querySelector('#logo'), sample, { reducedMotion });
-  stage.add(logo.points, logo.update);
+async function setupHero(stage, options) {
+  await document.fonts.ready;
+  const element = document.querySelector('#hero-type');
+  element.style.aspectRatio = `${HERO_CANVAS.width} / ${HERO_CANVAS.height}`;
+  const imageData = renderTextImage(HERO_LINES, HERO_CANVAS.width, HERO_CANVAS.height, HERO_FONT);
+  const sample = sampleImagePoints(imageData, HERO_SAMPLE_STEP, Math.random);
+  const text = createAsciiText(element, sample, options);
+  stage.add(text.points, text.update);
 }
 
 async function main() {
@@ -61,8 +74,18 @@ async function main() {
     return;
   }
 
-  // Logo and photos load at the same time; the logo does not wait for the photos.
-  await Promise.all([setupLogo(stage, reducedMotion), setupWork(stage, reducedMotion)]);
+  const options = {
+    glyphs: createGlyphUniforms(),
+    accent: readAccentColor(),
+    pixelRatio: stage.pixelRatio,
+    reducedMotion,
+  };
+
+  const city = createCityLife(options);
+  stage.add(city.mesh, city.update);
+
+  // Hero text and photos load at the same time; the text does not wait for the photos.
+  await Promise.all([setupHero(stage, options), setupWork(stage, reducedMotion)]);
 }
 
 main();

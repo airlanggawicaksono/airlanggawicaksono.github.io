@@ -1,39 +1,41 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector2 } from 'three';
-import vertexShader from './logo.vert.glsl?raw';
-import fragmentShader from './logo.frag.glsl?raw';
+import glyphChunk from '../shared/glyph.glsl?raw';
+import vertexShader from './ascii.vert.glsl?raw';
+import fragmentShader from './ascii.frag.glsl?raw';
 import { rectToStage } from '../../lib/rectToStage.js';
 
-const INTRO_SECONDS = 1.6;
-/** Share of a grid cell the point covers; the rest is the gap between pixels. */
-const POINT_FILL = 0.82;
+const INTRO_SECONDS = 1.8;
 const MOUSE_FOLLOW_SPEED = 10;
 const STRENGTH_FOLLOW_SPEED = 3;
 
 /**
- * The logo as one point per sampled pixel. Points fly in on load and move away from the mouse.
- * @param {HTMLElement} element  square element that holds the logo
- * @param {import('../../lib/sampleLogoPixels.js').LogoSample} sample
- * @param {{ reducedMotion: boolean }} options
+ * Text drawn as points; every point is an ASCII glyph that keeps changing.
+ * Glyphs fly in on load. Near the mouse or finger they move away, change faster and turn to the accent color.
+ * @param {HTMLElement} element  element that holds the text, same aspect ratio as the sampled image
+ * @param {import('../../lib/sampleImagePoints.js').ImagePoints} sample
+ * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, accent: import('three').Color,
+ *           pixelRatio: number, reducedMotion: boolean }} options
  */
-export function createLogoPixels(element, sample, { reducedMotion }) {
+export function createAsciiText(element, sample, { glyphs, accent, pixelRatio, reducedMotion }) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(sample.positions, 3));
-  geometry.setAttribute('aColor', new BufferAttribute(sample.colors, 3));
   geometry.setAttribute('aSeed', new BufferAttribute(sample.seeds, 1));
 
   const material = new ShaderMaterial({
     vertexShader,
-    fragmentShader,
+    fragmentShader: `${glyphChunk}\n${fragmentShader}`,
     transparent: true,
     depthTest: false,
     uniforms: {
+      ...glyphs,
       uTime: { value: 0 },
       uIntro: { value: reducedMotion ? 1 : 0 },
-      uScale: { value: 1 },
+      uSize: { value: new Vector2(1, 1) },
       uPointSize: { value: 1 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      uPixelRatio: { value: pixelRatio },
       uMouse: { value: new Vector2(1e5, 1e5) },
       uMouseStrength: { value: 0 },
+      uAccent: { value: accent },
     },
   });
 
@@ -41,15 +43,20 @@ export function createLogoPixels(element, sample, { reducedMotion }) {
   points.frustumCulled = false;
 
   const pointer = { x: 0, y: 0, isInside: false };
-  window.addEventListener(
-    'pointermove',
-    (event) => {
-      pointer.x = event.clientX;
-      pointer.y = event.clientY;
-      pointer.isInside = true;
-    },
-    { passive: true },
-  );
+  /** @param {PointerEvent} event */
+  function trackPointer(event) {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.isInside = true;
+  }
+  /** @param {PointerEvent} event */
+  function releaseTouch(event) {
+    if (event.pointerType !== 'mouse') pointer.isInside = false;
+  }
+  window.addEventListener('pointermove', trackPointer, { passive: true });
+  window.addEventListener('pointerdown', trackPointer, { passive: true });
+  window.addEventListener('pointerup', releaseTouch);
+  window.addEventListener('pointercancel', releaseTouch);
   window.addEventListener('pointerout', (event) => {
     if (!event.relatedTarget) pointer.isInside = false;
   });
@@ -67,13 +74,13 @@ export function createLogoPixels(element, sample, { reducedMotion }) {
 
     const uniforms = material.uniforms;
     uniforms.uTime.value = time;
-    uniforms.uScale.value = box.width;
-    uniforms.uPointSize.value = (box.width / sample.columns) * POINT_FILL;
+    uniforms.uSize.value.set(box.width, box.height);
+    uniforms.uPointSize.value = box.width / sample.columns;
     if (!reducedMotion) {
       uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
     }
 
-    // Pointer in logo coordinates: origin at the logo center, y up.
+    // Pointer in element coordinates: origin at the element center, y up.
     localPointer.set(pointer.x - (rect.left + rect.width / 2), rect.top + rect.height / 2 - pointer.y);
     uniforms.uMouse.value.lerp(localPointer, Math.min(1, delta * MOUSE_FOLLOW_SPEED));
 
