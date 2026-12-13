@@ -169,7 +169,7 @@ main,
 }
 
 .hero-type {
-  width: min(72vw, 1100px);
+  width: min(90vw, 1500px);
   margin: 0;
 }
 
@@ -194,7 +194,7 @@ main,
   font-size: clamp(64px, 16vw, 240px);
   font-style: italic;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: -0.04em;
   line-height: 1;
   text-align: center;
   text-transform: uppercase;

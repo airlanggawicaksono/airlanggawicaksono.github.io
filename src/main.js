@@ -11,14 +11,16 @@ import { renderTextImage } from './lib/renderTextImage.js';
 import { setupMenu } from './ui/menu.js';
 
 /**
- * Hero text, drawn on a canvas of HERO_CANVAS size. The background boxes read this canvas,
+ * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
  * so every box inside a letter shows a glyph.
  * Bold italic system sans (Helvetica on Mac, Arial on Windows), letter spacing 0 (the canvas default).
  * Arial Bold advances about 3.44em for SNAFU: 3.44 x 400px = 1376px fits in 1600px.
  */
 const HERO_LINES = ['SNAFU'];
-const HERO_CANVAS = { width: 1600, height: 400 };
+const HERO_LINE_HEIGHT = 400;
 const HERO_FONT = 'italic 700 400px "Helvetica Neue", Helvetica, Arial, sans-serif';
+/** Negative spacing (-0.04em of 400px) pulls the letters together; the canvas width follows the text. */
+const HERO_LETTER_SPACING = '-16px';
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
 const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
@@ -73,8 +75,8 @@ async function main() {
   await loadCanvasFonts();
 
   const heroElement = document.querySelector('#hero-type');
-  heroElement.style.aspectRatio = `${HERO_CANVAS.width} / ${HERO_CANVAS.height}`;
-  const heroMask = renderTextImage(HERO_LINES, HERO_CANVAS.width, HERO_CANVAS.height, HERO_FONT);
+  const heroMask = renderTextImage(HERO_LINES, HERO_LINE_HEIGHT, HERO_FONT, HERO_LETTER_SPACING);
+  heroElement.style.aspectRatio = `${heroMask.width} / ${heroMask.height}`;
 
   const grid = createCityLife({
     glyphs: createGlyphUniforms(),
