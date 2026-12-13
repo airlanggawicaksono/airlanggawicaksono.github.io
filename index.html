@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+    <title>personal_web</title>
+  </head>
+  <body>
+    <canvas id="stage" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <span class="brand">personal_web</span>
+      <nav>
+        <a href="#work">Work</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div id="logo" class="logo" role="img" aria-label="PW logo">
+          <img class="logo-fallback" src="/assets/icon.svg" alt="" />
+        </div>
+        <div class="hero-copy">
+          <p class="eyebrow">Portfolio / 2026</p>
+          <h1>Pixels, code<br />and moving images.</h1>
+          <p class="hint">Move your cursor over the logo. Scroll down for the work.</p>
+        </div>
+      </section>
+
+      <section id="work" class="work">
+        <h2>Selected work</h2>
+
+        <article class="work-item">
+          <figure data-reveal data-label="01"></figure>
+          <div class="work-meta">
+            <span class="index">01</span>
+            <h3>Project one</h3>
+            <p>Placeholder text. Replace it with a real project.</p>
+          </div>
+        </article>
+
+        <article class="work-item">
+          <figure data-reveal data-label="02"></figure>
+          <div class="work-meta">
+            <span class="index">02</span>
+            <h3>Project two</h3>
+            <p>Placeholder text. Replace it with a real project.</p>
+          </div>
+        </article>
+
+        <article class="work-item">
+          <figure data-reveal data-label="03"></figure>
+          <div class="work-meta">
+            <span class="index">03</span>
+            <h3>Project three</h3>
+            <p>Placeholder text. Replace it with a real project.</p>
+          </div>
+        </article>
+      </section>
+
+      <footer id="contact" class="footer">
+        <h2>Let's talk.</h2>
+        <p>hello@example.com</p>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
