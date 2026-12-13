@@ -3,7 +3,7 @@
 Personal site with WebGL pixel effects. Built with Vite and Three.js.
 
 - Work images appear with a noisy pixel reveal while you scroll (`src/webgl/pixel-reveal/`).
-- The background is one grid of small boxes that scrolls with the page (`src/webgl/city-life/`). Every box is one pixel: a letter of the hero text "SNAFU", a cell of a dense Conway's Game of Life, or a cell of a small town. Text and life cells are ASCII glyphs that keep changing; near the mouse or finger they change faster.
+- The background is one grid of small boxes that scrolls with the page (`src/webgl/city-life/`). Every box is one pixel: a letter of the hero text "SNAFU", or a cell of Conway's Game of Life. Every box keeps the same background; only the glyph color changes. Text and life cells are ASCII glyphs that keep changing; near the mouse or finger they change faster.
 - Black and white only. Fonts: Press Start 2P and VT323 (SIL Open Font License), installed from `@fontsource`. The hero uses the bold italic system sans (Helvetica or Arial).
 - Pointer moves leave small water ripples in the grid.
 

@@ -2,7 +2,6 @@ import { DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMate
 import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
-import { generateCityMap } from '../../lib/city.js';
 import { PATTERNS, createLifeGrid, placePattern, placeRandomSoup, stepLife } from '../../lib/gameOfLife.js';
 
 /** Box size in CSS pixels. Every box is one pixel of the hero text, a Game of Life cell or a town cell. */
@@ -19,7 +18,7 @@ const SPAWN_MIN_SECONDS = 1.2;
 const SPAWN_MAX_SECONDS = 3.0;
 const SOUP = { width: 10, height: 8, density: 0.3 };
 /** Share of the brightness a dead cell keeps per step. */
-const TRAIL_FADE = 0.8;
+const TRAIL_FADE = 0.5;
 const PATTERN_LIST = Object.values(PATTERNS);
 
 const INTRO_SECONDS = 1.2;
@@ -99,10 +98,8 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
   function build(viewport, cellSize) {
     const columns = Math.ceil(viewport.width / cellSize) + 1;
     const rows = Math.ceil(viewport.height / cellSize) + 1;
-    const city = generateCityMap(columns, rows, Math.random);
     const data = new Uint8Array(columns * rows * 4);
-    for (let index = 0; index < city.length; index += 1) {
-      data[index * 4] = city[index];
+    for (let index = 0; index < columns * rows; index += 1) {
       data[index * 4 + 2] = Math.floor(Math.random() * 256);
       data[index * 4 + 3] = 255;
     }
