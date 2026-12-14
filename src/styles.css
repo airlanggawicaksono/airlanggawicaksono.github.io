@@ -254,6 +254,11 @@ html {
   line-height: 1.5;
 }
 
+/* The bio sits under the role line; .intro p removes margins, so the gap is set here. */
+.intro .about-bio {
+  margin-top: 24px;
+}
+
 /* The role line looks like the header text: small, uppercase, muted. */
 .intro .about-role {
   margin-top: 32px;
