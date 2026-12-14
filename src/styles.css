@@ -302,10 +302,10 @@ html {
   padding: 40px var(--gutter) 200px;
 }
 
-/* Same ratio as the evolution canvas (640 x 300). */
+/* Same ratio as the horse canvas (640 x 180). */
 .evolution-stage {
   width: min(92vw, 900px);
-  aspect-ratio: 640 / 300;
+  aspect-ratio: 640 / 180;
 }
 
 .evolution-stage canvas {
@@ -394,15 +394,17 @@ html {
   color: var(--muted);
 }
 
+/* Interest: two compact columns, so the eight topics fit in a small block. */
 .research-list {
   display: grid;
-  gap: clamp(14px, 2vw, 28px);
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 14px 48px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-family: var(--display);
-  font-size: clamp(16px, 2.4vw, 36px);
-  line-height: 1.3;
+  font-size: clamp(11px, 1.2vw, 16px);
+  line-height: 1.4;
 }
 
 @media (max-width: 760px) {
@@ -448,6 +450,11 @@ html {
 
   .butterfly {
     width: min(34vw, 140px);
+  }
+
+  /* Phones: the interest topics are one column. */
+  .research-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Phones: CV sections are all left aligned. */
