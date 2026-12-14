@@ -1,25 +1,39 @@
 /**
  * Evolution animation drawn as a white silhouette on a small canvas, every frame.
- * With WebGL the box grid reads the canvas as a mask and draws the figure with glyphs;
+ * With WebGL the box grid reads the canvas as a mask and draws the figures with glyphs;
  * without WebGL the canvas itself is shown.
  *
- * One cycle: a hairy ape knuckle-walks from left to right. While it walks, the fur fades,
- * the back straightens and the body turns into a cowboy with a hat, a long coat and boots.
- * At the end the cowboy stops, draws the gun from the holster, fires once, smokes and laughs.
- * The stride follows the distance walked, so the feet never slide on the ground.
+ * One figure: a hairy ape knuckle-walks in from the left, stands up and jogs, turns into a cowboy,
+ * stops, draws, fires, smokes and laughs. A horse gallops in, the cowboy jumps on it and rides
+ * into the screen toward the horizon, getting smaller. A new ape starts every PERIOD seconds,
+ * while the last rider is still far away, so the loop never jumps back.
  */
 
 const WIDTH = 640;
 const HEIGHT = 240;
 /** Canvas y of the ground line. */
 const GROUND = 226;
-const WALK_SECONDS = 9;
-const HOLD_SECONDS = 5;
-const START_X = 80;
-const END_X = 400;
-/** Pixels walked per radian of the stride cycle. */
-const STEP_PIXELS = 9;
+/** A new figure starts every PERIOD seconds; one figure lasts TOTAL seconds, so the rider and the next ape overlap. */
+const PERIOD = 10;
+const TOTAL = 14;
+const START_X = -60;
+const STOP_X = 330;
+/** The walk and the jog end here; the stride follows the distance, so the feet never slide. */
+const WALK_END = 6;
+const STEP_PIXELS = 11;
+const HORSE_X = 230;
+const HORSE_ARRIVE = 7.2;
+const MOUNT_START = 8.8;
+const RIDE_START = 9.25;
+/** Point on the horizon where the rider disappears. */
+const VANISHING_POINT = [470, 58];
+/** Depth at the end of the ride; the drawing scale is 1 / depth. */
+const FAR_DEPTH = 17;
+const GALLOP_PER_SECOND = 13;
+/** Pose shown with reduced motion: the cowboy next to the horse. */
+const STILL_TIME = 8.6;
 const LAUGH_FONT = '400 20px "Press Start 2P"';
+const SHOUT_FONT = '400 18px "Press Start 2P"';
 
 const lerp = (from, to, share) => from + (to - from) * share;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -27,6 +41,7 @@ const smoothstep = (value) => {
   const share = clamp(value, 0, 1);
   return share * share * (3 - 2 * share);
 };
+const easeOutCubic = (value) => 1 - (1 - clamp(value, 0, 1)) ** 3;
 /** Ease that shoots a little past the target and settles back, for a fast gun draw. */
 const easeOutBack = (value) => {
   const share = clamp(value, 0, 1) - 1;
@@ -35,13 +50,7 @@ const easeOutBack = (value) => {
 const mix = (from, to, share) => [lerp(from[0], to[0], share), lerp(from[1], to[1], share)];
 const add = (point, offset) => [point[0] + offset[0], point[1] + offset[1]];
 
-/**
- * Elbow or knee of a two-part limb from start to end.
- * @param {number[]} start
- * @param {number[]} end
- * @param {number} upper length of the first part
- * @param {number} lower length of the second part
- */
+/** Elbow or knee of a two-part limb from start to end. */
 function solveJoint(start, end, upper, lower) {
   const dx = end[0] - start[0];
   const dy = end[1] - start[1];
@@ -83,7 +92,7 @@ function fur(context, a, b, side, count, length) {
   const dy = b[1] - a[1];
   const size = Math.hypot(dx, dy) || 1;
   const tangent = [dx / size, dy / size];
-  const normal = [(-tangent[1]) * side, tangent[0] * side];
+  const normal = [-tangent[1] * side, tangent[0] * side];
   context.lineWidth = 4;
   for (let index = 1; index <= count; index += 1) {
     const share = index / (count + 1);
@@ -96,66 +105,69 @@ function fur(context, a, b, side, count, length) {
   }
 }
 
+/** Cowboy hat: a wide brim and a round crown. */
+function hat(context, head, headRadius, tilt, grow) {
+  const brim = add(head, [0, -headRadius * 0.55]);
+  context.beginPath();
+  context.ellipse(brim[0], brim[1], headRadius * 2.1 * grow, headRadius * 0.32, tilt, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.ellipse(brim[0], brim[1] - headRadius * 0.55, headRadius * 1.05 * grow, headRadius * 0.7 * grow, tilt, 0, Math.PI * 2);
+  context.fill();
+}
+
 /**
- * Draw one frame.
+ * The figure on foot, from ape to cowboy. offset moves the whole figure (used for the jump onto the horse).
  * @param {CanvasRenderingContext2D} context
- * @param {number} seconds time since start
- * @param {boolean} isStill true for reduced motion: one final pose, no movement
+ * @param {number} time seconds since this figure started
+ * @param {number} seconds clock for the small repeating motions
+ * @param {number[]} offset
  */
-function drawFrame(context, seconds, isStill) {
-  const cycle = isStill ? WALK_SECONDS + 2 : seconds % (WALK_SECONDS + HOLD_SECONDS);
-  const walk = Math.min(1, cycle / WALK_SECONDS);
-  const hold = Math.max(0, cycle - WALK_SECONDS);
-
-  // How far each change has gone: body shape, fur, cowboy clothes, stop, gun draw, laugh.
-  const evolve = smoothstep(walk * 1.05);
-  const hair = 1 - smoothstep(walk / 0.55);
-  const cowboy = smoothstep((walk - 0.62) / 0.3);
-  const cigarette = smoothstep((walk - 0.8) / 0.15);
-  const stop = smoothstep(hold / 0.35);
-  const reach = smoothstep((hold - 0.15) / 0.3);
-  const aim = hold > 0.45 ? easeOutBack((hold - 0.45) / 0.35) : 0;
-  const gunOut = hold > 0.35 ? 1 : 0;
-  const isFiring = hold > 0.95 && hold < 1.1;
-  const laugh = smoothstep((hold - 1.2) / 0.4);
-  const shake = laugh * Math.sin(seconds * 17);
-
-  // The stride follows the distance, so the legs slow down when the walk slows down.
-  const x = lerp(START_X, END_X, smoothstep(walk));
+function drawWalker(context, time, seconds, offset) {
+  const pose = Math.min(time, MOUNT_START);
+  const x = lerp(START_X, STOP_X, smoothstep(pose / WALK_END));
   const phase = (x - START_X) / STEP_PIXELS;
 
-  context.clearRect(0, 0, WIDTH, HEIGHT);
-  context.fillStyle = '#ffffff';
-  context.strokeStyle = '#ffffff';
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.lineWidth = 3;
-  context.beginPath();
-  context.moveTo(16, GROUND + 8);
-  context.lineTo(WIDTH - 16, GROUND + 8);
-  context.stroke();
+  // How far each change has gone.
+  const evolve = smoothstep(pose / 5.2);
+  const hair = 1 - smoothstep(pose / 3.2);
+  const stop = smoothstep((pose - 5.5) / 0.6);
+  const jog = smoothstep((pose - 2.6) / 1.2) * (1 - stop);
+  const cowboy = smoothstep((pose - 4.4) / 1.3);
+  const cigarette = smoothstep((pose - 5.2) / 0.6);
+  const hold = Math.max(0, pose - WALK_END);
+  const reach = smoothstep((hold - 0.1) / 0.3);
+  const aim = hold > 0.4 ? easeOutBack((hold - 0.4) / 0.35) : 0;
+  const gunOut = hold > 0.3;
+  const isFiring = hold > 0.9 && hold < 1.05;
+  const laugh = time < MOUNT_START ? smoothstep((hold - 1.2) / 0.4) : 0;
+  const shake = laugh * Math.sin(seconds * 17);
 
-  // Body measures change from ape to man.
+  context.save();
+  context.translate(offset[0], offset[1]);
+
+  // Body measures change from ape to man; the jog swings the legs further and lifts the knees.
   const legLength = lerp(58, 84, evolve);
   const kneeBend = lerp(0.7, 0.15, evolve);
-  const walkSwing = lerp(0.5, 0.42, evolve) * (1 - stop);
+  const legSwing = lerp(lerp(0.5, 0.42, evolve), 0.72, jog) * (1 - stop);
+  const kneeLift = lerp(0.5, 1.25, jog);
   const spineLength = lerp(54, 70, evolve);
-  const lean = lerp(1.1, 0.06, evolve) + 0.03 * Math.sin(phase * 2) * (1 - stop);
+  const lean = lerp(1.1, 0.06, evolve) + 0.14 * jog + 0.03 * Math.sin(phase * 2) * (1 - stop);
   const hunch = lerp(20, 3, evolve);
   const armLength = lerp(96, 66, evolve);
   const headRadius = lerp(16, 12, evolve);
   const furLength = hair * 12;
 
   // Legs relative to the hip. In the stop the feet open into a wide stance.
-  const legs = [0, Math.PI].map((offset, index) => {
-    const swing = walkSwing * Math.sin(phase + offset) + stop * (index === 0 ? 0.24 : -0.18);
-    const lift = 0.5 * Math.max(0, Math.sin(phase + offset + Math.PI / 2)) * (1 - stop);
+  const legs = [0, Math.PI].map((legOffset, index) => {
+    const swing = legSwing * Math.sin(phase + legOffset) + stop * (index === 0 ? 0.24 : -0.18);
+    const lift = kneeLift * Math.max(0, Math.sin(phase + legOffset + Math.PI / 2)) * (1 - stop);
     const knee = [Math.sin(swing) * legLength * 0.5, Math.cos(swing) * legLength * 0.5];
     const shinAngle = swing - kneeBend - lift;
     const foot = [knee[0] + Math.sin(shinAngle) * legLength * 0.5, knee[1] + Math.cos(shinAngle) * legLength * 0.5];
     return { knee, foot };
   });
-  const bob = 2 * Math.cos(phase * 2) * (1 - stop);
+  const bob = lerp(2, 5, jog) * Math.cos(phase * 2) * (1 - stop);
   const hip = [x, GROUND - 5 - Math.max(legs[0].foot[1], legs[1].foot[1]) - bob];
   legs.forEach(({ knee, foot }) => {
     const kneePoint = add(hip, knee);
@@ -188,10 +200,10 @@ function drawFrame(context, seconds, isStill) {
     previous = point;
   }
 
-  // Long coat: a back tail and a front flap that flutter while walking.
+  // Long coat: a back tail and a front flap that flutter while moving.
   if (cowboy > 0) {
     const flutter = Math.sin(phase) * (1 - stop);
-    segment(context, add(hip, [-6, -12]), add(hip, [-24 - flutter * 6, 44 * cowboy]), 26 * cowboy, 6);
+    segment(context, add(hip, [-6, -12]), add(hip, [-24 - flutter * 6 - jog * 8, 44 * cowboy]), 26 * cowboy, 6);
     segment(context, add(hip, [8, -8]), add(hip, [16 + flutter * 4, 36 * cowboy]), 16 * cowboy, 4);
   }
 
@@ -207,31 +219,22 @@ function drawFrame(context, seconds, isStill) {
   dot(context, add(head, [headRadius * 0.3, headRadius * 0.6]), headRadius * 0.6 * evolve);
   fur(context, add(head, [-headRadius, 0]), add(head, [headRadius * 0.6, -headRadius]), -1, 3, furLength);
   const mouth = add(head, [headRadius * 0.85, headRadius * 0.45]);
+  if (cowboy > 0) hat(context, head, headRadius, neckLean * 0.6 - 0.12, cowboy);
 
-  // Cowboy hat: a wide brim and a round crown, tipped forward a little.
-  if (cowboy > 0) {
-    const tilt = neckLean * 0.6 - 0.12;
-    const brim = add(head, [0, -headRadius * 0.55]);
-    context.beginPath();
-    context.ellipse(brim[0], brim[1], headRadius * 2.1 * cowboy, headRadius * 0.32, tilt, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.ellipse(brim[0], brim[1] - headRadius * 0.55, headRadius * 1.05 * cowboy, headRadius * 0.7 * cowboy, tilt, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  // Arms: they swing while walking. In the stop the front hand goes to the holster and draws;
-  // the back hand rests on the belt.
+  // Arms: they swing while walking, pump bent while jogging, then draw the gun and rest on the belt.
   const holster = add(hip, [12, 8]);
-  const hands = [Math.PI, 0].map((offset, index) => {
-    const swing = lerp(0.35, 0.05, evolve) - walkSwing * 0.9 * Math.sin(phase + offset);
+  const hands = [Math.PI, 0].map((armOffset, index) => {
+    const swing = lerp(0.35, 0.05, evolve) - legSwing * 0.9 * Math.sin(phase + armOffset);
     const walkHand = [shoulder[0] + Math.sin(swing) * armLength, Math.min(GROUND - 4, shoulder[1] + Math.cos(swing) * armLength)];
+    const pump = -0.3 - 0.9 * Math.sin(phase + armOffset);
+    const jogHand = [shoulder[0] + Math.sin(-pump) * armLength * 0.62, shoulder[1] + Math.cos(pump) * armLength * 0.62];
+    const moveHand = mix(walkHand, jogHand, jog);
     let hand;
     if (index === 0) {
       const aimPoint = add(shoulder, [armLength * 0.98, -6 - laugh * (8 + 5 * Math.sin(seconds * 16))]);
-      hand = mix(mix(walkHand, holster, reach), aimPoint, aim);
+      hand = mix(mix(moveHand, holster, reach), aimPoint, aim);
     } else {
-      hand = mix(walkHand, add(hip, [-14, -2]), stop);
+      hand = mix(moveHand, add(hip, [-14, -2]), stop);
     }
     const elbow = solveJoint(shoulder, hand, armLength * 0.5, armLength * 0.5);
     segment(context, shoulder, elbow, lerp(17, 12, evolve), lerp(14, 10, evolve));
@@ -253,16 +256,7 @@ function drawFrame(context, seconds, isStill) {
     segment(context, gunHand, muzzle, 9, 6);
     dot(context, add(gunHand, [forward[0] * 8, forward[1] * 8]), 6);
     segment(context, gunHand, add(gunHand, [down[0] * 13 - forward[0] * 4, down[1] * 13 - forward[1] * 4]), 9, 8);
-    if (isFiring) {
-      context.lineWidth = 4;
-      for (let ray = 0; ray < 6; ray += 1) {
-        const rayAngle = angle + ((ray - 2.5) * Math.PI) / 7;
-        context.beginPath();
-        context.moveTo(muzzle[0], muzzle[1]);
-        context.lineTo(muzzle[0] + Math.cos(rayAngle) * 16, muzzle[1] + Math.sin(rayAngle) * 16);
-        context.stroke();
-      }
-    }
+    if (isFiring) flash(context, muzzle, angle);
   }
 
   // Cigarette and rising smoke rings.
@@ -283,7 +277,7 @@ function drawFrame(context, seconds, isStill) {
     context.globalAlpha = 1;
   }
 
-  // The laugh: three bouncing words up and left of the head.
+  // The laugh: three bouncing words left of the head.
   if (laugh > 0) {
     context.globalAlpha = laugh;
     context.font = LAUGH_FONT;
@@ -293,12 +287,176 @@ function drawFrame(context, seconds, isStill) {
     });
     context.globalAlpha = 1;
   }
+  context.restore();
+}
+
+/** Rays around a gun muzzle for one shot. */
+function flash(context, muzzle, angle) {
+  context.lineWidth = 4;
+  for (let ray = 0; ray < 6; ray += 1) {
+    const rayAngle = angle + ((ray - 2.5) * Math.PI) / 7;
+    context.beginPath();
+    context.moveTo(muzzle[0], muzzle[1]);
+    context.lineTo(muzzle[0] + Math.cos(rayAngle) * 16, muzzle[1] + Math.sin(rayAngle) * 16);
+    context.stroke();
+  }
+}
+
+/**
+ * A galloping horse, with or without the cowboy, drawn around a ground point and scaled for distance.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number[]} anchor canvas point on the ground under the middle of the horse
+ * @param {number} scale 1 near, smaller far away
+ * @param {number} gallop leg cycle in radians
+ * @param {number} moving 0 standing still, 1 full gallop
+ * @param {boolean} hasRider
+ * @param {number} rideTime seconds since the ride started
+ * @param {number} seconds clock for the small repeating motions
+ */
+function drawHorse(context, anchor, scale, gallop, moving, hasRider, rideTime, seconds) {
+  context.save();
+  context.translate(anchor[0], anchor[1]);
+  context.scale(scale, scale);
+
+  const bob = -5 * Math.abs(Math.sin(gallop)) * moving;
+  const nod = 4 * Math.sin(gallop) * moving;
+
+  // Legs: the front pair and the back pair move half a cycle apart; lower legs fold while lifted.
+  [
+    [[30, -50], 0, 1],
+    [[22, -50], 0.6, 1],
+    [[-32, -50], Math.PI, 0.6],
+    [[-40, -50], Math.PI + 0.6, 0.6],
+  ].forEach(([hipPoint, legOffset, foldShare]) => {
+    const hip = add(hipPoint, [0, bob]);
+    const angle = 0.55 * Math.sin(gallop + legOffset) * moving;
+    const fold = 1.1 * Math.max(0, Math.sin(gallop + legOffset + Math.PI / 2)) * moving * foldShare;
+    const knee = add(hip, [Math.sin(angle) * 26, Math.cos(angle) * 26]);
+    const hoof = add(knee, [Math.sin(angle - fold) * 26, Math.cos(angle - fold) * 26]);
+    segment(context, hip, knee, 12, 9);
+    segment(context, knee, hoof, 8, 6);
+    dot(context, hoof, 5);
+  });
+
+  // Body, chest, rump, neck, head, ear, mane and tail.
+  context.beginPath();
+  context.ellipse(0, -64 + bob, 48, 19, 0, 0, Math.PI * 2);
+  context.fill();
+  dot(context, [36, -64 + bob], 18);
+  dot(context, [-36, -62 + bob], 19);
+  const neckTop = [60, -106 + bob + nod];
+  segment(context, [36, -72 + bob], neckTop, 22, 13);
+  segment(context, neckTop, [84, -94 + bob + nod], 15, 9);
+  segment(context, add(neckTop, [-2, -4]), add(neckTop, [-5, -16]), 6, 2);
+  fur(context, [36, -76 + bob], neckTop, -1, 4, 9);
+  segment(context, [-48, -70 + bob], [-72, -48 + bob + 6 * Math.sin(gallop)], 11, 4);
+
+  if (hasRider) {
+    const flutter = Math.sin(gallop * 2) * moving;
+    const hip = [-4, -84 + bob];
+    const shoulder = [2, -126 + bob];
+    const knee = [14, -72 + bob];
+    const boot = [12, -46 + bob];
+    segment(context, hip, knee, 17, 14);
+    segment(context, knee, boot, 13, 10);
+    segment(context, boot, add(boot, [12, 0]), 10, 8);
+    segment(context, add(hip, [-4, -8]), add(hip, [-28, 14 + flutter * 6]), 18, 5);
+    segment(context, hip, shoulder, 22, 28);
+    const head = [6, -142 + bob];
+    segment(context, shoulder, head, 11, 10);
+    dot(context, head, 11);
+    dot(context, add(head, [4, 7]), 7);
+    hat(context, head, 11, -0.1, 1);
+    // One hand holds the reins; the other waves the gun in the air.
+    const reinsHand = [30, -100 + bob + nod * 0.5];
+    const reinsElbow = solveJoint(shoulder, reinsHand, 20, 20);
+    segment(context, shoulder, reinsElbow, 12, 10);
+    segment(context, reinsElbow, reinsHand, 10, 8);
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(reinsHand[0], reinsHand[1]);
+    context.lineTo(70, -100 + bob + nod);
+    context.stroke();
+    const gunHand = [-8 + 6 * Math.sin(seconds * 6), -164 + bob];
+    const gunElbow = solveJoint(shoulder, gunHand, 22, 22);
+    segment(context, shoulder, gunElbow, 12, 10);
+    segment(context, gunElbow, gunHand, 10, 8);
+    const muzzle = add(gunHand, [6, -24]);
+    segment(context, gunHand, muzzle, 8, 6);
+    if (rideTime > 0.35 && rideTime < 0.47) flash(context, muzzle, -Math.PI / 2 + 0.25);
+    if (rideTime > 0.2 && rideTime < 2.6) {
+      context.font = SHOUT_FONT;
+      context.fillText('YEEHAW', -54, -196 + bob);
+    }
+  }
+  context.restore();
+}
+
+/**
+ * Draw one figure at its own time: on foot, the horse arriving, the jump and the ride into the distance.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} time seconds since this figure started, 0 to TOTAL
+ * @param {number} seconds clock for the small repeating motions
+ */
+function drawFigure(context, time, seconds) {
+  if (time < RIDE_START) {
+    if (time >= HORSE_ARRIVE) {
+      const arrive = (time - HORSE_ARRIVE) / (MOUNT_START - HORSE_ARRIVE);
+      const horseX = lerp(-120, HORSE_X, easeOutCubic(arrive));
+      const moving = 1 - smoothstep((time - 8.1) / 0.7);
+      drawHorse(context, [horseX, GROUND], 1, horseX / 14, moving, false, 0, seconds);
+    }
+    // The jump onto the horse: up in an arc and over to the saddle.
+    const jump = smoothstep((time - MOUNT_START) / (RIDE_START - MOUNT_START));
+    const offset = [lerp(0, HORSE_X - STOP_X, jump), 6 * jump - 44 * Math.sin(Math.PI * jump)];
+    drawWalker(context, time, seconds, offset);
+    return;
+  }
+  // Ride into the screen: true perspective, the drawing scale is 1 / depth toward the vanishing point.
+  const ride = clamp((time - RIDE_START) / (TOTAL - RIDE_START), 0, 1);
+  const depth = 1 + (FAR_DEPTH - 1) * ride ** 1.7;
+  const scale = 1 / depth;
+  const anchor = mix(VANISHING_POINT, [HORSE_X, GROUND], scale);
+  const gallop = HORSE_X / 14 + (time - RIDE_START) * GALLOP_PER_SECOND;
+  context.globalAlpha = 1 - smoothstep((ride - 0.85) / 0.15);
+  drawHorse(context, anchor, scale, gallop, smoothstep((time - RIDE_START) / 0.4), true, time - RIDE_START, seconds);
+  context.globalAlpha = 1;
+}
+
+/**
+ * Draw one frame: the ground, the horizon, the last rider far away and the current figure.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} seconds time since start
+ * @param {boolean} isStill true for reduced motion: one pose, no movement
+ */
+function drawFrame(context, seconds, isStill) {
+  context.clearRect(0, 0, WIDTH, HEIGHT);
+  context.fillStyle = '#ffffff';
+  context.strokeStyle = '#ffffff';
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(16, GROUND + 8);
+  context.lineTo(WIDTH - 16, GROUND + 8);
+  context.moveTo(VANISHING_POINT[0] - 70, VANISHING_POINT[1]);
+  context.lineTo(VANISHING_POINT[0] + 90, VANISHING_POINT[1]);
+  context.stroke();
+
+  if (isStill) {
+    drawFigure(context, STILL_TIME, STILL_TIME);
+    return;
+  }
+  const time = seconds % PERIOD;
+  // The rider of the last figure is still on the way to the horizon while the next ape walks in.
+  if (seconds >= PERIOD && time + PERIOD < TOTAL) drawFigure(context, time + PERIOD, seconds);
+  drawFigure(context, time, seconds);
 }
 
 /**
  * Put the evolution canvas into an element and animate it.
  * @param {HTMLElement | null} element
- * @param {boolean} reducedMotion true shows one final pose and does not move
+ * @param {boolean} reducedMotion true shows one pose and does not move
  * @returns {HTMLCanvasElement | null} the canvas, for the glyph grid
  */
 export function startEvolution(element, reducedMotion) {
