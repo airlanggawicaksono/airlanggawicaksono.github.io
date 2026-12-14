@@ -5,6 +5,7 @@ import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { renderTextImage } from './lib/renderTextImage.js';
+import { buildSigilButterflyPath } from './lib/sigilButterfly.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -33,6 +34,8 @@ function loadCanvasFonts() {
 }
 
 async function main() {
+  // The butterfly is plain SVG, so it shows with or without WebGL.
+  document.querySelector('#butterfly-path')?.setAttribute('d', buildSigilButterflyPath());
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

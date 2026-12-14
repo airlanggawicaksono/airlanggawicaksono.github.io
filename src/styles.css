@@ -142,7 +142,7 @@ main,
   padding: 120px var(--gutter) 160px;
 }
 
-/* Fine line butterfly under the about text: 1 device pixel strokes at every size. */
+/* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
 .butterfly {
   width: min(46vw, 560px);
   height: auto;
@@ -152,15 +152,9 @@ main,
 }
 
 .butterfly path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.butterfly .butterfly-node {
   fill: currentColor;
+  fill-rule: nonzero;
+  stroke: none;
 }
 
 .about-type {

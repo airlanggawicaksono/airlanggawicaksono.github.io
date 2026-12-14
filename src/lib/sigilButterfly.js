@@ -1,0 +1,143 @@
+/**
+ * Butterfly in cybersigilism style: every line is a filled shape that swells and ends in a needle point,
+ * with thorns that branch off the main lines and thin echo lines beside them.
+ * The right wing is described once and mirrored for the left wing. Coordinates: center (0, 0), y down.
+ */
+
+const SAMPLES = 48;
+
+/** Width along a line, 0 at a sharp end and 1 at the widest place. t runs from 0 (start) to 1 (end). */
+const PROFILES = {
+  /** Thin start, widest early, long needle at the end. */
+  swell: (t) => Math.sin(Math.PI * Math.pow(t, 0.6)),
+  /** Sharp at both ends, widest in the middle. */
+  needle: (t) => Math.pow(Math.sin(Math.PI * t), 0.7),
+  /** Widest at the base, sharp at the tip. */
+  thorn: (t) => Math.pow(1 - t, 1.3),
+};
+
+/**
+ * Right wing lines. curve: cubic Bezier control points. width: widest width in SVG units.
+ * thorns: [position on the line 0..1, side 1 or -1, length]. echo: distance of a thin parallel line, or 0.
+ */
+const WING_STROKES = [
+  // Upper edge of the forewing, ends in the long wing tip needle.
+  { curve: [[4, -12], [50, -120], [150, -200], [262, -250]], width: 7, thorns: [[0.35, -1, 26], [0.55, 1, 34], [0.72, -1, 22]], echo: 9 },
+  // Middle line of the forewing.
+  { curve: [[6, -6], [70, -50], [150, -110], [226, -138]], width: 5, thorns: [[0.5, 1, 24], [0.8, -1, 18]], echo: -8 },
+  // Lower edge of the forewing, long and flat.
+  { curve: [[8, -2], [90, -14], [170, -30], [250, -58]], width: 4.5, thorns: [[0.6, 1, 20]], echo: 0 },
+  // Upper line of the hindwing.
+  { curve: [[6, 6], [70, 24], [150, 60], [200, 118]], width: 5, thorns: [[0.45, 1, 22], [0.75, -1, 26]], echo: 8 },
+  // Tail of the hindwing, a long needle.
+  { curve: [[4, 12], [30, 80], [60, 180], [112, 288]], width: 6, thorns: [[0.3, 1, 20], [0.6, -1, 30]], echo: -9 },
+  // Short inner spike of the hindwing.
+  { curve: [[6, 10], [50, 50], [80, 110], [96, 160]], width: 3, thorns: [], echo: 0 },
+  // Antenna with a hook at the end.
+  { curve: [[0, -70], [10, -120], [30, -160], [70, -190]], width: 2.5, thorns: [[0.85, -1, 14]], echo: 0 },
+];
+
+/** Lines on the center axis; they are symmetric, so they are drawn once. */
+const CENTER_STROKES = [
+  { curve: [[0, -80], [0, -20], [0, 80], [0, 200]], width: 8 },
+  { curve: [[-34, -30], [-10, -30], [10, -30], [34, -30]], width: 3 },
+  { curve: [[-18, 60], [-6, 60], [6, 60], [18, 60]], width: 2 },
+];
+
+function cubicPoint([p0, p1, p2, p3], t) {
+  const u = 1 - t;
+  const a = u * u * u;
+  const b = 3 * u * u * t;
+  const c = 3 * u * t * t;
+  const d = t * t * t;
+  return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
+}
+
+function sampleCurve(curve, from = 0, to = 1) {
+  const points = [];
+  for (let index = 0; index <= SAMPLES; index += 1) points.push(cubicPoint(curve, from + ((to - from) * index) / SAMPLES));
+  return points;
+}
+
+/** Unit normal of a sampled line at one point. */
+function normalAt(points, index) {
+  const previous = points[Math.max(0, index - 1)];
+  const next = points[Math.min(points.length - 1, index + 1)];
+  const dx = next[0] - previous[0];
+  const dy = next[1] - previous[1];
+  const length = Math.hypot(dx, dy) || 1;
+  return [-dy / length, dx / length];
+}
+
+/** Move every point of a line sideways by the same distance, so the result runs parallel to it. */
+function offsetPoints(points, distance) {
+  return points.map((point, index) => {
+    const [normalX, normalY] = normalAt(points, index);
+    return [point[0] + normalX * distance, point[1] + normalY * distance];
+  });
+}
+
+/** SVG path data of a filled shape around a line, with the width given by a profile. */
+function taperedShape(points, width, profile) {
+  const left = [];
+  const right = [];
+  points.forEach((point, index) => {
+    const [normalX, normalY] = normalAt(points, index);
+    const half = (width * profile(index / (points.length - 1))) / 2;
+    left.push([point[0] + normalX * half, point[1] + normalY * half]);
+    right.push([point[0] - normalX * half, point[1] - normalY * half]);
+  });
+  const outline = [...left, ...right.reverse()];
+  return `M${outline.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
+}
+
+/** A thorn that grows out of a line at position t, bends forward and ends in a sharp point. */
+function thornShape(curve, t, side, length, width) {
+  const base = cubicPoint(curve, t);
+  const ahead = cubicPoint(curve, Math.min(1, t + 0.01));
+  const behind = cubicPoint(curve, Math.max(0, t - 0.01));
+  const tangentLength = Math.hypot(ahead[0] - behind[0], ahead[1] - behind[1]) || 1;
+  const tangentX = (ahead[0] - behind[0]) / tangentLength;
+  const tangentY = (ahead[1] - behind[1]) / tangentLength;
+  const normalX = -tangentY * side;
+  const normalY = tangentX * side;
+  const bend = [base[0] + normalX * length * 0.6, base[1] + normalY * length * 0.6];
+  const tip = [
+    base[0] + (normalX * 0.7 + tangentX * 0.7) * length,
+    base[1] + (normalY * 0.7 + tangentY * 0.7) * length,
+  ];
+  return taperedShape(sampleCurve([base, bend, bend, tip]), width, PROFILES.thorn);
+}
+
+/** The same line on the left wing. Mirroring flips the normal, so thorn sides and echo distances flip too. */
+function mirrorStroke(stroke) {
+  return {
+    curve: stroke.curve.map(([x, y]) => [-x, y]),
+    width: stroke.width,
+    thorns: stroke.thorns.map(([t, side, length]) => [t, -side, length]),
+    echo: -stroke.echo,
+  };
+}
+
+function wingStrokeShapes(stroke) {
+  const shapes = [taperedShape(sampleCurve(stroke.curve), stroke.width, PROFILES.swell)];
+  stroke.thorns.forEach(([t, side, length]) => {
+    shapes.push(thornShape(stroke.curve, t, side, length, stroke.width * 0.8));
+  });
+  if (stroke.echo !== 0) {
+    shapes.push(taperedShape(offsetPoints(sampleCurve(stroke.curve, 0.12, 0.82), stroke.echo), 1.4, PROFILES.needle));
+  }
+  return shapes;
+}
+
+/** SVG path data of the whole butterfly, as one filled path. */
+export function buildSigilButterflyPath() {
+  const shapes = [];
+  WING_STROKES.forEach((stroke) => {
+    shapes.push(...wingStrokeShapes(stroke), ...wingStrokeShapes(mirrorStroke(stroke)));
+  });
+  CENTER_STROKES.forEach((stroke) => {
+    shapes.push(taperedShape(sampleCurve(stroke.curve), stroke.width, PROFILES.needle));
+  });
+  return shapes.join('');
+}

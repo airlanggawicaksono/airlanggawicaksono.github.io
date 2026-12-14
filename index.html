@@ -33,28 +33,9 @@
           <span class="about-type-text">I'm Like<br />A Concept.</span>
         </h2>
 
-        <!-- Butterfly in cybersigilism style: thin spiky lines, one wing drawn and mirrored. -->
-        <svg class="butterfly" viewBox="-310 -280 620 590" aria-hidden="true">
-          <defs>
-            <g id="butterfly-wing">
-              <path d="M3 -14 C 30 -90, 120 -170, 268 -236 C 236 -200, 226 -170, 238 -128 C 214 -118, 206 -96, 214 -66 C 180 -54, 140 -40, 96 -26 C 60 -16, 28 -10, 4 -6" />
-              <path d="M8 -16 C 56 -84, 130 -150, 236 -206" />
-              <path d="M10 -12 C 70 -56, 140 -84, 222 -112" />
-              <path d="M10 -9 C 70 -34, 130 -48, 196 -64" />
-              <path d="M40 -30 C 70 -60, 90 -90, 100 -130 C 104 -96, 120 -70, 150 -52" />
-              <path d="M238 -128 L 292 -150 M214 -66 L 266 -74 M268 -236 L 300 -262" />
-              <path d="M4 6 C 50 18, 130 34, 186 70 C 160 80, 168 108, 184 126 C 150 134, 140 168, 150 206 C 118 186, 100 210, 96 250 C 76 196, 46 120, 4 18" />
-              <path d="M8 10 C 60 30, 120 52, 170 88" />
-              <path d="M8 14 C 50 60, 90 120, 120 190" />
-              <path d="M186 70 L 244 70 M184 126 L 230 150 M96 250 L 104 300" />
-              <path d="M2 -40 C 10 -90, 30 -130, 64 -160 L 58 -150 M64 -160 L 78 -166" />
-              <path class="butterfly-node" d="M150 -104 l4 -8 l4 8 l-4 8 z M120 120 l3 -7 l3 7 l-3 7 z" />
-            </g>
-          </defs>
-          <use href="#butterfly-wing" />
-          <use href="#butterfly-wing" transform="scale(-1 1)" />
-          <path d="M0 -40 L 0 170" />
-          <path class="butterfly-node" d="M0 -58 l5 9 l-5 9 l-5 -9 z M0 40 l4 10 l-4 10 l-4 -10 z" />
+        <!-- Butterfly in cybersigilism style; src/lib/sigilButterfly.js fills the path. -->
+        <svg class="butterfly" viewBox="-320 -290 640 600" aria-hidden="true">
+          <path id="butterfly-path" d="" />
         </svg>
       </section>
     </main>
