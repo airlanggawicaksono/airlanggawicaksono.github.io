@@ -1,8 +1,9 @@
 /**
  * Small machine learning visuals made of ASCII characters, for the empty side of each CV section.
  * Each visual is a grid of characters redrawn about 12 times per second, only while it is on screen.
- * Kinds: attention (token by token heatmap), arcs (attention between words), importance (feature bars)
- * and embedding (points of three languages that spread and gather).
+ * Kinds, one per section so no two look alike:
+ * gradient (descent with momentum over a loss contour map), arcs (attention between words),
+ * importance (feature bars), embedding (points of three languages) and hessian (curvature matrix).
  */
 
 /** Characters from light to dense; a weight 0..1 picks one. */
@@ -12,11 +13,20 @@ const ROW_HEIGHT = 13;
 const FONT_SIZE = 9;
 const FRAME_MS = 80;
 
+/** Gradient descent: one run lasts DESCENT_SECONDS, then a new run starts from another point. */
+const DESCENT_SECONDS = 7;
+const DESCENT_STEPS_PER_SECOND = 7;
+const LEARNING_RATE = 0.06;
+const MOMENTUM = 0.8;
+/** Parameters shown in the Hessian matrix. */
+const HESSIAN_SIZE = 7;
+
 const DEFAULT_TOKENS = {
-  attention: ['the', 'model', 'reads', 'many', 'languages', 'at', 'once'],
+  gradient: [],
   arcs: ['apa', 'kabar', 'how', 'are', 'you', 'wie', 'gehts'],
   importance: ['context length', 'token frequency', 'script type', 'syntax depth', 'word length', 'layer depth'],
   embedding: [],
+  hessian: [],
 };
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -60,46 +70,66 @@ function write(screen, x, y, text, tone) {
   [...text].forEach((char, index) => put(screen, x + index, y, char, tone));
 }
 
-/** Causal self-attention of one head: each row attends to itself and earlier tokens. The query row sweeps down. */
-function drawAttention(screen, seconds, words) {
-  const count = words.length;
-  const labelWidth = Math.max(...words.map((word) => word.length)) + 1;
-  const cellWidth = Math.max(1, Math.min(
-    Math.floor((screen.columns - labelWidth) / count),
-    Math.floor((((screen.rows - 3) / count) * ROW_HEIGHT) / CELL_WIDTH),
-  ));
-  const cellHeight = Math.max(1, Math.round((cellWidth * CELL_WIDTH) / ROW_HEIGHT));
-  const gap = cellWidth > 2 ? 1 : 0;
-  const query = Math.floor(seconds * 0.8) % count;
+/** Loss surface: a tilted valley with small bumps, lowest near the middle. */
+function loss(x, y) {
+  const u = x * 0.8 + y * 0.6;
+  const v = -x * 0.6 + y * 0.8;
+  return 0.6 * u * u + 2.2 * v * v + 0.35 * Math.sin(3 * x) * Math.cos(2.5 * y) + 0.4;
+}
 
-  for (let row = 0; row < count; row += 1) {
-    const scores = [];
-    for (let column = 0; column <= row; column += 1) {
-      scores.push(1.4 * Math.cos(row * 1.7 + column * 2.3 + seconds * 0.9) - 0.25 * (row - column) + (column === 0 ? 0.6 : 0));
-    }
-    const weights = softmax(scores);
-    const top = Math.max(...weights);
-    const isQuery = row === query;
-    write(screen, 0, row * cellHeight + Math.floor(cellHeight / 2), words[row].padStart(labelWidth - 1), isQuery ? 1 : 0.5);
-    for (let column = 0; column < count; column += 1) {
-      for (let dy = 0; dy < cellHeight; dy += 1) {
-        for (let dx = 0; dx < cellWidth - gap; dx += 1) {
-          const x = labelWidth + column * cellWidth + dx;
-          const y = row * cellHeight + dy;
-          if (column > row) {
-            if (dx === 0 && dy === 0) put(screen, x, y, '.', 0.15);
-          } else {
-            put(screen, x, y, rampChar(weights[column] / top), isQuery ? 1 : 0.55);
-          }
-        }
-      }
+function lossGradient(x, y) {
+  const step = 0.001;
+  return [
+    (loss(x + step, y) - loss(x - step, y)) / (2 * step),
+    (loss(x, y + step) - loss(x, y - step)) / (2 * step),
+  ];
+}
+
+/** Gradient descent with momentum: contour lines of the loss, the path so far and the current point. */
+function drawGradient(screen, seconds) {
+  const width = screen.columns;
+  const height = screen.rows - 2;
+  // One row is taller than one column, so the y span follows the screen shape and the contours stay round.
+  const spanX = 1.6;
+  const spanY = (spanX * (height * ROW_HEIGHT)) / (width * CELL_WIDTH);
+  const toColumn = (x) => ((x / spanX + 1) / 2) * (width - 1);
+  const toRow = (y) => ((y / spanY + 1) / 2) * (height - 1);
+
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      const value = loss(((column / (width - 1)) * 2 - 1) * spanX, ((row / (height - 1)) * 2 - 1) * spanY);
+      const level = value * 5;
+      if (level - Math.floor(level) < 0.14) put(screen, column, row, value < 0.8 ? '-' : '.', 0.18 + 0.3 * clamp(1 - value / 4, 0, 1));
     }
   }
-  const footer = count * cellHeight;
-  words.forEach((word, column) => {
-    put(screen, labelWidth + column * cellWidth + Math.floor((cellWidth - gap) / 2), footer, word[0], 0.6);
-  });
-  write(screen, 0, footer + 2, `head ${1 + (Math.floor(seconds / 6) % 8)}  query ${words[query]}`, 0.6);
+
+  const run = Math.floor(seconds / DESCENT_SECONDS);
+  const steps = Math.floor((seconds % DESCENT_SECONDS) * DESCENT_STEPS_PER_SECOND);
+  const angle = noise(run + 1) * Math.PI * 2;
+  let position = [Math.cos(angle) * spanX * 0.85, Math.sin(angle) * spanY * 0.85];
+  let velocity = [0, 0];
+  const path = [position];
+  for (let step = 0; step < steps; step += 1) {
+    const slope = lossGradient(position[0], position[1]);
+    velocity = [MOMENTUM * velocity[0] - LEARNING_RATE * slope[0], MOMENTUM * velocity[1] - LEARNING_RATE * slope[1]];
+    position = [position[0] + velocity[0], position[1] + velocity[1]];
+    path.push(position);
+  }
+
+  // Line between the steps, then the steps, then the current point on top.
+  for (let index = 1; index < path.length; index += 1) {
+    const [from, to] = [path[index - 1], path[index]];
+    const samples = Math.ceil(Math.hypot(toColumn(to[0]) - toColumn(from[0]), toRow(to[1]) - toRow(from[1])) * 2);
+    for (let sample = 1; sample < samples; sample += 1) {
+      const share = sample / samples;
+      put(screen, toColumn(from[0] + (to[0] - from[0]) * share), toRow(from[1] + (to[1] - from[1]) * share), '+', 0.45);
+    }
+  }
+  path.forEach(([x, y]) => put(screen, toColumn(x), toRow(y), '*', 0.75));
+  put(screen, toColumn(position[0]), toRow(position[1]), '@', 1);
+
+  write(screen, 0, screen.rows - 2, `loss ${loss(position[0], position[1]).toFixed(3)}  step ${steps}  lr ${LEARNING_RATE}`, 0.65);
+  write(screen, 0, screen.rows - 1, 'gradient descent', 0.5);
 }
 
 /** Attention from one word to all others, drawn as arcs; the query word moves along the sentence. */
@@ -193,7 +223,65 @@ function drawEmbedding(screen, seconds) {
   write(screen, 0, screen.rows - 1, 'embedding space', 0.5);
 }
 
-const DRAWERS = { attention: drawAttention, arcs: drawArcs, importance: drawImportance, embedding: drawEmbedding };
+/** Largest eigenvalue of a symmetric matrix by power iteration. */
+function largestEigenvalue(matrix) {
+  let vector = matrix.map(() => 1);
+  let value = 0;
+  for (let iteration = 0; iteration < 24; iteration += 1) {
+    const next = matrix.map((row) => row.reduce((sum, entry, index) => sum + entry * vector[index], 0));
+    const size = Math.hypot(...next) || 1;
+    value = next.reduce((sum, entry, index) => sum + entry * vector[index], 0) / vector.reduce((sum, entry) => sum + entry * entry, 0);
+    vector = next.map((entry) => entry / size);
+  }
+  return value;
+}
+
+/** Hessian of the loss over seven weights: symmetric, strong diagonal, entries that drift during training. */
+function drawHessian(screen, seconds) {
+  const count = HESSIAN_SIZE;
+  const matrix = Array.from({ length: count }, (_, row) => Array.from({ length: count }, (_, column) => (
+    (row === column ? 1.6 : 0) + Math.cos((row + column) * 0.9 + seconds * 0.6) * Math.exp(-Math.abs(row - column) * 0.45)
+  )));
+  const top = Math.max(...matrix.flat().map(Math.abs));
+  const labelWidth = 3;
+  const cellWidth = Math.max(1, Math.min(
+    Math.floor((screen.columns - labelWidth) / count),
+    Math.floor((((screen.rows - 4) / count) * ROW_HEIGHT) / CELL_WIDTH),
+  ));
+  const cellHeight = Math.max(1, Math.round((cellWidth * CELL_WIDTH) / ROW_HEIGHT));
+  const gap = cellWidth > 2 ? 1 : 0;
+  const focus = Math.floor(seconds * 0.8) % count;
+
+  for (let row = 0; row < count; row += 1) {
+    write(screen, 0, row * cellHeight + Math.floor(cellHeight / 2), `w${row + 1}`, row === focus ? 1 : 0.5);
+    for (let column = 0; column < count; column += 1) {
+      const value = matrix[row][column];
+      const share = Math.abs(value) / top;
+      // Positive curvature uses the dense ramp; negative curvature uses dashes, dimmer.
+      const char = value >= 0 ? rampChar(share) : share > 0.5 ? '=' : '-';
+      const tone = (row === focus || column === focus ? 1 : 0.55) * (value >= 0 ? 1 : 0.7);
+      for (let dy = 0; dy < cellHeight; dy += 1) {
+        for (let dx = 0; dx < cellWidth - gap; dx += 1) {
+          put(screen, labelWidth + column * cellWidth + dx, row * cellHeight + dy, char, tone);
+        }
+      }
+    }
+  }
+  const footer = count * cellHeight;
+  for (let column = 0; column < count; column += 1) {
+    put(screen, labelWidth + column * cellWidth + Math.floor((cellWidth - gap) / 2), footer, String(column + 1), column === focus ? 1 : 0.6);
+  }
+  const trace = matrix.reduce((sum, row, index) => sum + row[index], 0);
+  write(screen, 0, footer + 2, `hessian  trace ${trace.toFixed(2)}  eig ${largestEigenvalue(matrix).toFixed(2)}`, 0.6);
+}
+
+const DRAWERS = {
+  gradient: drawGradient,
+  arcs: drawArcs,
+  importance: drawImportance,
+  embedding: drawEmbedding,
+  hessian: drawHessian,
+};
 
 /** @param {CanvasRenderingContext2D} context */
 function paint(context, screen) {
