@@ -31,10 +31,10 @@ const BRUSH_RADIUS = 26;
 const BRUSH_MIN_RADIUS = 10;
 /** Pointer speed in CSS pixels per second at which the brush is thinnest. */
 const BRUSH_FAST_SPEED = 2500;
-/** Wetness of fresh paint. Values above 1 are shown as 1, so the stroke stays fully open for a while. */
-const BRUSH_WET = 1.8;
+/** Wetness of fresh paint. 1 keeps a smooth slope from the stroke center to its edge. */
+const BRUSH_WET = 1.0;
 /** Wetness lost per second; fresh paint is dry after about 3 seconds. */
-const BRUSH_DRY_PER_SECOND = 0.6;
+const BRUSH_DRY_PER_SECOND = 0.35;
 /** A pointer pause longer than this starts a new stroke instead of a line from the old point. */
 const BRUSH_NEW_STROKE_SECONDS = 0.15;
 /** Width of one bristle lane in boxes; lanes give the stroke its streaks. */
@@ -49,7 +49,7 @@ function noise(value) {
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
  * a hero text pixel (a changing glyph) or a live Game of Life cell (a changing glyph).
- * The pointer paints a brush stroke into the grid; glyphs leave the wet stroke and come back when it dries.
+ * The pointer paints a brush stroke into the grid; the wet paint pushes glyphs away and they come back when it dries.
  * The simulation and the brush run on the CPU; the shader draws every box.
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
  *           hero: { element: HTMLElement, mask: ImageData }, pixelRatio: number }} options

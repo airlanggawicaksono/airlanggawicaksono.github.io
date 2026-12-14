@@ -21,12 +21,10 @@ const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
 const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to white
-// Brush stroke under the pointer: no glyph where the stroke is wet, glyphs at its edge move away.
-const float BRUSH_HIDE = 0.45;         // wetness above this hides the glyph
-const float BRUSH_EDGE_NOISE = 0.35;   // random change of that limit per box, so the edge is rough
-const float BRUSH_SHIMMER = 0.08;      // the edge moves a little over time, like water
-const float BRUSH_PUSH = 1.6;          // boxes a glyph moves per unit of wetness change
-const float BRUSH_MAX_PUSH = 3.0;      // largest move in boxes
+// Brush stroke under the pointer: glyphs move away from the wet paint and push their neighbors. No box is cleared.
+const int BRUSH_REACH = 4;             // boxes on each side used to measure the wetness slope
+const float BRUSH_PUSH = 2.2;          // boxes a glyph moves per unit of wetness slope
+const float BRUSH_MAX_PUSH = 4.0;      // largest move in boxes
 // Leak: in some columns, glyphs drip down from the bottom of the hero letters.
 const int DRIP_MAX_CELLS = 20;
 const float DRIP_COLUMN_SHARE = 0.35;  // share of columns that drip
@@ -83,20 +81,16 @@ void main() {
   float box = inside.x * inside.y;
   vec3 background = BOX_COLOR * box;
 
-  // Brush stroke: a wet box shows no glyph. The limit changes per box and over time, so the edge is rough and moves.
-  float wet = wetAt(cell);
-  float edgeNoise = glyphHash(cell.x * 7.13 + cell.y * 3.71) - 0.5;
-  float shimmer = BRUSH_SHIMMER * sin(uTime * 6.0 + cell.x * 0.7 + cell.y * 0.5);
-  if (wet > BRUSH_HIDE + edgeNoise * BRUSH_EDGE_NOISE + shimmer) {
-    gl_FragColor = vec4(background, 1.0);
-    return;
+  // Brush stroke: glyphs move away from the wet side. A box shows the glyph that came from closer to the stroke,
+  // so glyphs near the stroke push the glyphs behind them. The slope is measured over several boxes,
+  // so the push fades smoothly into the surroundings.
+  vec2 gradient = vec2(0.0);
+  for (int offset = 1; offset <= BRUSH_REACH; offset++) {
+    float distanceInCells = float(offset);
+    float weight = 1.0 / distanceInCells;
+    gradient.x += weight * (wetAt(cell + vec2(distanceInCells, 0.0)) - wetAt(cell - vec2(distanceInCells, 0.0)));
+    gradient.y += weight * (wetAt(cell + vec2(0.0, distanceInCells)) - wetAt(cell - vec2(0.0, distanceInCells)));
   }
-
-  // Glyphs move away from the wet side. A box shows the glyph that came from closer to the stroke.
-  vec2 gradient = vec2(
-    wetAt(cell + vec2(1.0, 0.0)) - wetAt(cell - vec2(1.0, 0.0)) + 0.5 * (wetAt(cell + vec2(2.0, 0.0)) - wetAt(cell - vec2(2.0, 0.0))),
-    wetAt(cell + vec2(0.0, 1.0)) - wetAt(cell - vec2(0.0, 1.0)) + 0.5 * (wetAt(cell + vec2(0.0, 2.0)) - wetAt(cell - vec2(0.0, 2.0)))
-  );
   vec2 move = gradient * BRUSH_PUSH;
   float moveLength = length(move);
   if (moveLength > BRUSH_MAX_PUSH) move *= BRUSH_MAX_PUSH / moveLength;

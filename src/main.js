@@ -12,9 +12,10 @@ import { setupMenu } from './ui/menu.js';
  * so every box inside a letter shows a glyph.
  * Font: Press Start 2P (SIL Open Font License), the same font as the brand name in the header.
  */
-const HERO_LINES = ['SNAFU'];
-const HERO_LINE_HEIGHT = 400;
-const HERO_FONT = '400 400px "Press Start 2P"';
+const HERO_LINES = ['WONDERLIKE'];
+/** 200px keeps the 10-letter canvas near 2000px wide, well under the texture size limit of every GPU. */
+const HERO_LINE_HEIGHT = 200;
+const HERO_FONT = '400 200px "Press Start 2P"';
 /** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '0px';
 
