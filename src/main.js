@@ -13,7 +13,7 @@ import { buildSigilButterflyPath, renderButterflyMask } from './lib/sigilButterf
  * Font: Press Start 2P (SIL Open Font License), the same font as the brand name in the header.
  */
 /** Two rows, left aligned with each other; the block is centered on the page. */
-const HERO_LINES = ['WONDER', 'LIKE'];
+const HERO_LINES = ['BEYOND', 'WONDER'];
 /** Press Start 2P capitals are about 175px tall at 200px, so 184px leaves almost no gap between the rows. */
 const HERO_LINE_HEIGHT = 184;
 const HERO_FONT = '400 200px "Press Start 2P"';
