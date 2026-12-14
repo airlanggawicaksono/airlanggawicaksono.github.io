@@ -164,7 +164,8 @@ main,
 .about-block {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  /* The text starts right under the heading; the taller butterfly hangs down on the right. */
+  align-items: start;
   gap: clamp(16px, 3vw, 48px);
   width: 100%;
 }
