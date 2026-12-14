@@ -163,12 +163,12 @@ main,
   visibility: hidden;
 }
 
-/* The block is as wide as the text; the butterfly is centered on the middle of the text. */
+/* The text on the left and the butterfly on its right, both centered on the same horizontal line. */
 .about-block {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 48px;
+  gap: clamp(24px, 4vw, 64px);
 }
 
 .about-type {
