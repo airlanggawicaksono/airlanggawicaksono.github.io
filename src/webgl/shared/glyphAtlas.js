@@ -1,10 +1,7 @@
 import { CanvasTexture, Vector2 } from 'three';
 
-/**
- * Characters a point can show, in an 8 column atlas. The butterfly picks line characters by index:
- * '+' 6, '-' 8, '.' 10, '/' 13, '|' 32, '\' 33 (see BUTTERFLY_GLYPH_* in city.frag.glsl).
- */
-const GLYPHS = '@#%&$*+=-:.!?/013457ABEFJKPRTX<>|\\';
+/** Characters a point can show. 32 glyphs fill an 8 x 4 atlas. */
+const GLYPHS = '@#%&$*+=-:.!?/013457ABEFJKPRTX<>';
 const ATLAS_COLUMNS = 8;
 const CELL_SIZE = 64;
 const FONT = '400 56px "VT323", ui-monospace, monospace';
