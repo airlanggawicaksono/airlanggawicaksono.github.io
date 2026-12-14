@@ -105,7 +105,8 @@ main,
 }
 
 .hero-type-text,
-.about-type-text {
+.about-type-text,
+.end-type-text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -312,6 +313,24 @@ html {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Closing title under the film strip, centered; the grid draws it, the height comes from the text canvas. */
+.end-type {
+  width: min(56vw, 620px);
+  margin: 32px auto 0;
+}
+
+.no-webgl .end-type-text {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  font-family: 'Great Vibes', cursive;
+  font-size: clamp(48px, 9vw, 120px);
+  text-align: center;
 }
 
 /* With WebGL the grid draws the figure with glyphs; the canvas only feeds it. */

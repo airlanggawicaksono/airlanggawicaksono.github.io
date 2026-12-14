@@ -72,7 +72,9 @@ function createMaskTexture(image, filter) {
  *           evolution: { element: HTMLElement, canvas: HTMLCanvasElement }, pixelRatio: number }} options
  * The about text is drawn as normal smooth text; under wet paint it breaks into scattered glyphs.
  */
-export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, evolution, pixelRatio }) {
+export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, evolution, end, pixelRatio }) {
+  // Closing title under the film strip; smooth edges, the shader picks the boxes it covers.
+  const endMask = createMaskTexture(end.mask, LinearFilter);
   // The evolution canvas changes every frame; rows stay top first, like the other masks.
   const evolutionMask = new CanvasTexture(evolution.canvas);
   evolutionMask.flipY = false;
@@ -105,6 +107,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
       uAboutRect: { value: new Vector4(0, 0, 1, 1) },
       uEvolutionMask: { value: evolutionMask },
       uEvolutionRect: { value: new Vector4(0, 0, 1, 1) },
+      uEndMask: { value: endMask },
+      uEndRect: { value: new Vector4(0, 0, 1, 1) },
       uButterflyRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
       uTime: { value: 0 },
@@ -353,6 +357,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
     uniforms.uAboutRect.value.set(aboutRect.left, aboutRect.top, aboutRect.width, aboutRect.height);
     const evolutionRect = evolution.element.getBoundingClientRect();
     uniforms.uEvolutionRect.value.set(evolutionRect.left, evolutionRect.top, evolutionRect.width, evolutionRect.height);
+    const endRect = end.element.getBoundingClientRect();
+    uniforms.uEndRect.value.set(endRect.left, endRect.top, endRect.width, endRect.height);
     // Upload the new frame only while the animation is on screen.
     if (evolutionRect.bottom > 0 && evolutionRect.top < viewport.height) evolutionMask.needsUpdate = true;
 

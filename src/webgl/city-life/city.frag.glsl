@@ -14,6 +14,8 @@ uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), ro
 uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uEvolutionMask; // evolution animation frame, coverage in alpha, rows from the top
 uniform vec4 uEvolutionRect;  // evolution element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uEndMask;   // closing title coverage in alpha (smooth edges), rows from the top
+uniform vec4 uEndRect;        // closing title element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
 
@@ -63,6 +65,13 @@ float aboutCoverage(vec2 viewportPoint) {
   vec2 aboutUv = (viewportPoint - uAboutRect.xy) / uAboutRect.zw;
   vec2 inAbout = step(vec2(0.0), aboutUv) * step(aboutUv, vec2(1.0));
   return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
+}
+
+// Closing title coverage 0..1 at a viewport point.
+float endCoverage(vec2 viewportPoint) {
+  vec2 endUv = (viewportPoint - uEndRect.xy) / uEndRect.zw;
+  vec2 inEnd = step(vec2(0.0), endUv) * step(endUv, vec2(1.0));
+  return inEnd.x * inEnd.y * texture2D(uEndMask, endUv).a;
 }
 
 // Evolution animation coverage 0..1 at a viewport point.
@@ -127,7 +136,8 @@ void main() {
   // The butterfly uses the same changing glyphs as the hero text, so both are drawn by the same branch.
   float isButterfly = step(0.15, butterflyInBox(center));
   // The evolution figure also uses the hero glyphs, so it walks as changing ASCII characters.
-  float isEvolution = step(0.4, evolutionCoverage(center));
+  // The thin cursive strokes use a low threshold, so the signature does not break into gaps.
+  float isEvolution = max(step(0.4, evolutionCoverage(center)), step(0.25, endCoverage(center)));
   float isText = max(max(heroAt(center), isButterfly), isEvolution) * step(seed, uIntro);
 
   // About text breaks into glyphs where the paint is wet or the push is strong; each glyph jumps a random distance.

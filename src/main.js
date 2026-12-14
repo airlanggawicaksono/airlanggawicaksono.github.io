@@ -1,5 +1,6 @@
 import '@fontsource/press-start-2p';
 import '@fontsource/vt323';
+import '@fontsource/great-vibes';
 import './styles.css';
 import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
@@ -32,8 +33,14 @@ const ABOUT_FONT = '400 96px "Press Start 2P"';
 const BUTTERFLY_WIDTH = 920;
 const BUTTERFLY_HEIGHT = 570;
 
+/** Closing title under the film strip, in a cursive signature font, drawn with glyphs. */
+const END_LINES = ['The End'];
+/** Great Vibes has tall loops above and below the letters, so the line height is larger than the font size. */
+const END_LINE_HEIGHT = 230;
+const END_FONT = '400 170px "Great Vibes"';
+
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
-const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT];
+const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT, END_FONT];
 
 function loadCanvasFonts() {
   return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
@@ -69,6 +76,10 @@ async function main() {
   const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
   aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
 
+  const endElement = document.querySelector('#end-type');
+  const endMask = renderTextImage(END_LINES, END_LINE_HEIGHT, END_FONT, '0px');
+  endElement.style.aspectRatio = `${endMask.width} / ${endMask.height}`;
+
   document.documentElement.classList.add('has-webgl');
   const butterflyMask = await renderSvgMask(butterflySvg, BUTTERFLY_WIDTH, BUTTERFLY_HEIGHT);
 
@@ -79,6 +90,7 @@ async function main() {
     about: { element: aboutElement, mask: aboutMask },
     butterfly: { element: butterflyElement, mask: butterflyMask },
     evolution: { element: evolutionElement, canvas: evolutionCanvas },
+    end: { element: endElement, mask: endMask },
     pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);
