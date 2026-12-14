@@ -82,6 +82,7 @@ async function main() {
     glyphs: createGlyphUniforms(),
     reducedMotion,
     hero: { element: heroElement, mask: heroMask },
+    pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);
 

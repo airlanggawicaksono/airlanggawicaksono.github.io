@@ -2,7 +2,10 @@ uniform sampler2D uCells;     // per cell: g = life (with fading trail), b = ran
 uniform sampler2D uHeroMask;  // hero text coverage in alpha, rows from the top
 uniform vec2 uGrid;           // columns, rows of the cell data
 uniform vec2 uViewport;       // CSS pixels
-uniform float uCellSize;      // CSS pixels
+uniform float uCellSize;      // CSS pixels (uCellDevice / uPixelRatio)
+uniform float uCellDevice;    // device pixels, a whole number, so every gap is exactly 1 device pixel
+uniform float uPixelRatio;    // device pixels per CSS pixel of the canvas
+uniform float uBufferHeight;  // canvas height in device pixels
 uniform float uScroll;        // page scroll in CSS pixels; the grid moves with the page
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
@@ -87,13 +90,15 @@ float dripAt(vec2 cell, vec2 center) {
 }
 
 void main() {
-  vec2 pixel = vec2(vUv.x, 1.0 - vUv.y) * uViewport;  // y down, like the cell data
-  vec2 page = pixel + vec2(0.0, uScroll);
-  vec2 cell = floor(page / uCellSize);
-  vec2 glyphLocal = fract(page / uCellSize);
+  // The grid is counted in whole device pixels (y down), so every box and every gap has the same size on screen.
+  vec2 device = floor(vec2(gl_FragCoord.x, uBufferHeight - gl_FragCoord.y));
+  vec2 pageDevice = device + vec2(0.0, floor(uScroll * uPixelRatio + 0.5));
+  vec2 cell = floor(pageDevice / uCellDevice);
+  vec2 pixelInCell = pageDevice - cell * uCellDevice;  // 0 .. uCellDevice - 1
+  vec2 glyphLocal = (pixelInCell + 0.5) / uCellDevice;
 
-  // Every cell is one box with a 1px black gap on the right and bottom. Boxes never move.
-  vec2 inside = step(glyphLocal * uCellSize, vec2(uCellSize - 1.0));
+  // Every cell is one box with a 1 device pixel black gap on the right and bottom. Boxes never move.
+  vec2 inside = step(pixelInCell + 0.5, vec2(uCellDevice - 1.0));
   float box = inside.x * inside.y;
   vec3 background = BOX_COLOR * box;
 

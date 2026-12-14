@@ -38,7 +38,7 @@ const POINTER_EASE = 8;
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
  *           hero: { element: HTMLElement, mask: ImageData } }} options
  */
-export function createCityLife({ glyphs, reducedMotion, hero }) {
+export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
   const heroMask = new DataTexture(new Uint8Array(hero.mask.data.buffer), hero.mask.width, hero.mask.height, RGBAFormat);
   heroMask.magFilter = NearestFilter;
   heroMask.minFilter = NearestFilter;
@@ -63,6 +63,9 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
       uGrid: { value: new Vector2(1, 1) },
       uViewport: { value: new Vector2(1, 1) },
       uCellSize: { value: CELL_SIZE },
+      uCellDevice: { value: CELL_SIZE },
+      uPixelRatio: { value: pixelRatio },
+      uBufferHeight: { value: 1 },
       uScroll: { value: 0 },
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
@@ -161,7 +164,10 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
 
   /** @param {import('../stage.js').FrameState} frame */
   function update({ time, delta, viewport }) {
-    const cellSize = viewport.width < NARROW_WIDTH ? CELL_SIZE_NARROW : CELL_SIZE;
+    // Round the box to whole device pixels; on 125% or 150% screen scaling a CSS size would give uneven gaps.
+    const targetCellSize = viewport.width < NARROW_WIDTH ? CELL_SIZE_NARROW : CELL_SIZE;
+    const cellDevice = Math.max(3, Math.round(targetCellSize * pixelRatio));
+    const cellSize = cellDevice / pixelRatio;
     if (!state || state.width !== viewport.width || state.height !== viewport.height || state.cellSize !== cellSize) {
       build(viewport, cellSize);
     }
@@ -169,6 +175,9 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
     const uniforms = material.uniforms;
     mesh.scale.set(viewport.width, viewport.height, 1);
     uniforms.uViewport.value.set(viewport.width, viewport.height);
+    uniforms.uCellDevice.value = cellDevice;
+    // Three.js sizes the canvas buffer with Math.floor(height * pixelRatio).
+    uniforms.uBufferHeight.value = Math.floor(viewport.height * pixelRatio);
     uniforms.uScroll.value = window.scrollY;
     uniforms.uTime.value = time;
 
