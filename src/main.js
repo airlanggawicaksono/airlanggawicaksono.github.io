@@ -4,7 +4,7 @@ import './styles.css';
 import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
-import { renderTextImage } from './lib/renderTextImage.js';
+import { PIXEL_FONT, renderTextImage } from './lib/renderTextImage.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -19,8 +19,11 @@ const HERO_FONT = '400 200px "Press Start 2P"';
 /** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '0px';
 
+/** Second text below the hero, left aligned, one font pixel per box. */
+const ABOUT_LINES = ['I think therefore i am,', "i'm more or less like a fucking concept", 'and not a human : D'];
+
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
-const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
+const CANVAS_FONTS = [HERO_FONT, PIXEL_FONT, '400 56px "VT323"'];
 
 function loadCanvasFonts() {
   return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
@@ -50,6 +53,11 @@ async function main() {
     glyphs: createGlyphUniforms(),
     reducedMotion,
     hero: { element: heroElement, mask: heroMask },
+    about: {
+      element: document.querySelector('#about-type'),
+      area: document.querySelector('.about-area'),
+      lines: ABOUT_LINES,
+    },
     pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);

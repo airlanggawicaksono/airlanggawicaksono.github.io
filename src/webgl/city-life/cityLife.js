@@ -3,6 +3,7 @@ import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
 import { PATTERNS, createLifeGrid, placePattern, placeRandomSoup, stepLife } from '../../lib/gameOfLife.js';
+import { PIXEL_ADVANCE, renderPixelText } from '../../lib/renderTextImage.js';
 
 /** Box size in CSS pixels. Every box is one pixel of the hero text or a Game of Life cell. */
 const CELL_SIZE = 8;
@@ -47,19 +48,31 @@ function noise(value) {
   return x - Math.floor(x);
 }
 
+/** @param {ImageData} image text coverage in alpha, rows from the top */
+function createMaskTexture(image) {
+  const texture = new DataTexture(new Uint8Array(image.data.buffer), image.width, image.height, RGBAFormat);
+  texture.magFilter = NearestFilter;
+  texture.minFilter = NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
- * a hero text pixel (a changing glyph) or a live Game of Life cell (a changing glyph).
+ * a pixel of the hero text or of the about text (a changing glyph) or a live Game of Life cell (a changing glyph).
  * The pointer paints a brush stroke into the grid; the wet paint pushes glyphs away and they come back when it dries.
  * The simulation and the brush run on the CPU; the shader draws every box.
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
- *           hero: { element: HTMLElement, mask: ImageData }, pixelRatio: number }} options
+ *           hero: { element: HTMLElement, mask: ImageData },
+ *           about: { element: HTMLElement, area: HTMLElement, lines: string[] }, pixelRatio: number }} options
  */
-export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
-  const heroMask = new DataTexture(new Uint8Array(hero.mask.data.buffer), hero.mask.width, hero.mask.height, RGBAFormat);
-  heroMask.magFilter = NearestFilter;
-  heroMask.minFilter = NearestFilter;
-  heroMask.needsUpdate = true;
+export function createCityLife({ glyphs, reducedMotion, hero, about, pixelRatio }) {
+  const heroMask = createMaskTexture(hero.mask);
+  /** About text: one mask pixel per box, made again when the box size or the page width changes. */
+  let aboutImage = null;
+  let aboutMask = null;
+  /** Page column and row of the top left about mask pixel. */
+  const aboutOrigin = { column: -100000, row: -100000 };
 
   const material = new ShaderMaterial({
     vertexShader,
@@ -78,6 +91,9 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
       uBufferHeight: { value: 1 },
       uScroll: { value: 0 },
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
+      uAboutMask: { value: null },
+      uAboutSize: { value: new Vector2(1, 1) },
+      uAboutOrigin: { value: new Vector2(aboutOrigin.column, aboutOrigin.row) },
       uIntro: { value: reducedMotion ? 1 : 0 },
       uTime: { value: 0 },
     },
@@ -211,6 +227,33 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     material.uniforms.uCells.value = texture;
     material.uniforms.uGrid.value.set(columns, rows);
     material.uniforms.uCellSize.value = cellSize;
+    buildAboutText(cellSize);
+  }
+
+  /** Draw the about text so that each line fits the width of its area, with one font pixel per box. */
+  function buildAboutText(cellSize) {
+    const maxCharacters = Math.floor(about.area.clientWidth / cellSize / PIXEL_ADVANCE);
+    aboutImage = renderPixelText(about.lines, maxCharacters);
+    aboutMask?.dispose();
+    aboutMask = createMaskTexture(aboutImage);
+    material.uniforms.uAboutMask.value = aboutMask;
+    material.uniforms.uAboutSize.value.set(aboutImage.width, aboutImage.height);
+    // The element keeps the text's space in the page layout.
+    about.element.style.width = `${aboutImage.width * cellSize}px`;
+    about.element.style.height = `${aboutImage.height * cellSize}px`;
+  }
+
+  /**
+   * True when a box (page column and row) is a pixel of the about text.
+   * @param {number} column
+   * @param {number} pageRow
+   */
+  function isAboutCell(column, pageRow) {
+    const x = column - aboutOrigin.column;
+    const y = pageRow - aboutOrigin.row;
+    const { width, height, data } = aboutImage;
+    if (x < 0 || x >= width || y < 0 || y >= height) return false;
+    return data[(y * width + x) * 4 + 3] >= 128;
   }
 
   /**
@@ -219,7 +262,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
    * @param {number} pageRow
    * @param {DOMRect} rect hero element in viewport CSS pixels
    */
-  function isTextCell(column, pageRow, rect) {
+  function isHeroCell(column, pageRow, rect) {
     const x = (column + 0.5) * state.cellSize;
     const y = (pageRow + 0.5) * state.cellSize - window.scrollY;
     const u = (x - rect.left) / rect.width;
@@ -230,10 +273,11 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
   }
 
   /**
-   * Start new life just outside the edge of a hero letter. Gliders fly away from the letter.
-   * @param {DOMRect} rect hero element in viewport CSS pixels
+   * Start new life just outside the edge of a letter. Gliders fly away from the letter.
+   * @param {DOMRect} rect text element in viewport CSS pixels
+   * @param {(column: number, pageRow: number) => boolean} isInside true when a box is a pixel of the text
    */
-  function spawnFromText(rect) {
+  function spawnFromText(rect, isInside) {
     const { cellSize, columns, rows } = state;
     // The life grid only covers the screen, so skip while the hero text is scrolled away.
     if (rect.bottom < 0 || rect.top > state.height || rect.width <= 0) return;
@@ -245,9 +289,9 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     for (let attempt = 0; attempt < TEXT_SPAWN_TRIES; attempt += 1) {
       const column = firstColumn + Math.floor(Math.random() * columnCount);
       const row = firstRow + Math.floor(Math.random() * rowCount);
-      if (!isTextCell(column, row, rect)) continue;
+      if (!isInside(column, row)) continue;
       const [directionX, directionY] = EDGE_DIRECTIONS[Math.floor(Math.random() * EDGE_DIRECTIONS.length)];
-      if (isTextCell(column + directionX, row + directionY, rect)) continue;
+      if (isInside(column + directionX, row + directionY)) continue;
 
       const left = (((column + directionX * 2) % columns) + columns) % columns;
       const top = (((row + directionY * 2) % rows) + rows) % rows;
@@ -310,6 +354,12 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     const rect = hero.element.getBoundingClientRect();
     uniforms.uHeroRect.value.set(rect.left, rect.top, rect.width, rect.height);
 
+    // The about text snaps to the box grid, so every font pixel lands on exactly one box.
+    const aboutRect = about.element.getBoundingClientRect();
+    aboutOrigin.column = Math.round(aboutRect.left / cellSize);
+    aboutOrigin.row = Math.round((aboutRect.top + window.scrollY) / cellSize);
+    uniforms.uAboutOrigin.value.set(aboutOrigin.column, aboutOrigin.row);
+
     if (reducedMotion) return;
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
     dryBrush(delta);
@@ -317,7 +367,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     // Life always starts again from the letters, so the text keeps feeding the Game of Life.
     spawnTimer -= delta;
     if (uniforms.uIntro.value >= 1 && spawnTimer <= 0) {
-      spawnFromText(rect);
+      spawnFromText(rect, (column, pageRow) => isHeroCell(column, pageRow, rect));
+      spawnFromText(aboutRect, isAboutCell);
       spawnTimer = TEXT_SPAWN_SECONDS;
     }
 

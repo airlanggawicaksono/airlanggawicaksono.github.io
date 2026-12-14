@@ -8,6 +8,9 @@ uniform float uPixelRatio;    // device pixels per CSS pixel of the canvas
 uniform float uBufferHeight;  // canvas height in device pixels
 uniform float uScroll;        // page scroll in CSS pixels; the grid moves with the page
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uAboutMask; // about text coverage in alpha, one mask pixel per box, rows from the top
+uniform vec2 uAboutSize;      // about mask size in pixels, which is also its size in boxes
+uniform vec2 uAboutOrigin;    // page column and row of the top left about mask pixel
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
 
@@ -47,6 +50,13 @@ float heroAt(vec2 viewportPoint) {
   return inHero.x * inHero.y * step(0.5, texture2D(uHeroMask, heroUv).a);
 }
 
+// 1 when a box (page column and row) is a pixel of the about text.
+float aboutAt(vec2 pageCell) {
+  vec2 pixel = pageCell - uAboutOrigin;
+  vec2 inAbout = step(vec2(0.0), pixel) * step(pixel, uAboutSize - 1.0);
+  return inAbout.x * inAbout.y * step(0.5, texture2D(uAboutMask, (pixel + 0.5) / uAboutSize).a);
+}
+
 void main() {
   // The grid is counted in whole device pixels (y down), so every box and every gap has the same size on screen.
   vec2 device = floor(vec2(gl_FragCoord.x, uBufferHeight - gl_FragCoord.y));
@@ -81,7 +91,7 @@ void main() {
   float seed = data.b;
 
   vec2 center = (sourceCell + 0.5) * uCellSize - vec2(0.0, uScroll);
-  float isText = heroAt(center) * step(seed, uIntro);
+  float isText = max(heroAt(center), aboutAt(sourceCell)) * step(seed, uIntro);
 
   vec3 color = background;
   if (isText > 0.5) {
