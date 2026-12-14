@@ -313,14 +313,13 @@ html {
     display: none;
   }
 
-  /* Phones: the about text on top, the butterfly centered under it. */
-  .about-block {
-    grid-template-columns: minmax(0, 1fr);
+  /* Phones: the butterfly stays on the right of the about text; both are smaller so they fit one row. */
+  .about-text .about-lead {
+    font-size: 11px;
   }
 
   .butterfly {
-    justify-self: center;
-    width: min(50vw, 220px);
+    width: min(36vw, 150px);
   }
 
   /* A wider hero keeps each letter stroke thicker than one box, so no stroke falls between box centers. */
