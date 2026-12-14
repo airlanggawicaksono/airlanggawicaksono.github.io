@@ -12,7 +12,7 @@ import { setupMenu } from './ui/menu.js';
  * so every box inside a letter shows a glyph.
  * Font: Press Start 2P (SIL Open Font License), the same font as the brand name in the header.
  */
-/** Two rows, each line centered. */
+/** Two rows, left aligned with each other; the block is centered on the page. */
 const HERO_LINES = ['WONDER', 'LIKE'];
 /** Line height a little larger than the 200px font, so the two rows do not touch. */
 const HERO_LINE_HEIGHT = 240;

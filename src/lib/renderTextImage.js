@@ -2,7 +2,7 @@
 const PADDING = 8;
 
 /**
- * Draw lines of white text, centered, on a transparent canvas that is as wide as the widest line.
+ * Draw lines of white text, left aligned, on a transparent canvas that is as wide as the widest line.
  * The width comes from the glyph ink box, so there is no empty space at the sides.
  * @param {string[]} lines
  * @param {number} lineHeight  canvas pixels per line
@@ -33,7 +33,8 @@ export function renderTextImage(lines, lineHeight, font, letterSpacing) {
   applyTextStyle(context);
 
   lines.forEach((line, index) => {
-    const x = (canvas.width - inkWidths[index]) / 2 + metrics[index].actualBoundingBoxLeft;
+    // Every line starts at the same left edge; the hero element centers the whole block on the page.
+    const x = PADDING + metrics[index].actualBoundingBoxLeft;
     context.fillText(line, x, lineHeight * (index + 0.5));
   });
   return context.getImageData(0, 0, canvas.width, canvas.height);
