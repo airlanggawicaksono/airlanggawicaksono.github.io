@@ -305,8 +305,17 @@ html {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .topbar-col:nth-child(3),
+  /* Contact links stay visible on phones: brand and sections on the first row, contact on the second. */
+  .topbar {
+    row-gap: 12px;
+  }
+
   .topbar-right {
     display: none;
+  }
+
+  /* A wider hero keeps each letter stroke thicker than one box, so no stroke falls between box centers. */
+  .hero-type {
+    width: 92vw;
   }
 }
