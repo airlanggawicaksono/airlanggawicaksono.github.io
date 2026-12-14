@@ -98,15 +98,16 @@ float butterflyLineScore(vec2 boxCenter, vec2 direction) {
 
 // Line character that follows the butterfly line through this box: - | / \, '.' at a tip, '+' where lines cross.
 float butterflyGlyph(vec2 boxCenter) {
-  float flat = butterflyLineScore(boxCenter, vec2(1.0, 0.0));
+  // "flat" is a reserved word in GLSL ES 3.0 (WebGL2), so the score is called horizontal.
+  float horizontal = butterflyLineScore(boxCenter, vec2(1.0, 0.0));
   float upright = butterflyLineScore(boxCenter, vec2(0.0, 1.0));
   float fall = butterflyLineScore(boxCenter, vec2(1.0, 1.0));   // down to the right
   float rise = butterflyLineScore(boxCenter, vec2(1.0, -1.0));  // up to the right
-  float best = max(max(flat, upright), max(fall, rise));
-  float weakest = min(min(flat, upright), min(fall, rise));
+  float best = max(max(horizontal, upright), max(fall, rise));
+  float weakest = min(min(horizontal, upright), min(fall, rise));
   if (best < 0.6) return BUTTERFLY_GLYPH_TIP;
   if (weakest > 1.6) return BUTTERFLY_GLYPH_CROSS;
-  if (best == flat) return BUTTERFLY_GLYPH_FLAT;
+  if (best == horizontal) return BUTTERFLY_GLYPH_FLAT;
   if (best == upright) return BUTTERFLY_GLYPH_UPRIGHT;
   if (best == fall) return BUTTERFLY_GLYPH_FALL;
   return BUTTERFLY_GLYPH_RISE;
