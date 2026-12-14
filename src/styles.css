@@ -240,7 +240,8 @@ html {
   position: relative;
   min-height: 100vh;
   display: grid;
-  align-items: center;
+  /* The text starts at the top of its screen; the top padding keeps it below the fixed header. */
+  align-items: start;
   padding: 120px var(--gutter) 180px;
 }
 
