@@ -143,7 +143,7 @@ main,
 
 /* Cybersigilism butterfly right of the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(32vw, 460px);
+  width: min(22vw, 300px);
   height: auto;
   overflow: visible;
   color: var(--fg);
@@ -177,6 +177,12 @@ main,
 
 .about-block p {
   margin: 0;
+}
+
+/* The about block is one text, smaller than the opening line of the introduction. */
+.about-text .about-lead {
+  font-size: clamp(14px, 1.8vw, 28px);
+  line-height: 1.6;
 }
 
 /* Footer: stays at the bottom of the screen while the page scrolls, like the header. */
@@ -314,7 +320,7 @@ html {
 
   .butterfly {
     justify-self: center;
-    width: min(70vw, 320px);
+    width: min(50vw, 220px);
   }
 
   /* A wider hero keeps each letter stroke thicker than one box, so no stroke falls between box centers. */
