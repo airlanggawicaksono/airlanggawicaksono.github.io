@@ -26,7 +26,7 @@ const float HERO_CALM_RATE = 6.0;
 const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
-const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to white
+const vec2 LIFE_TONE = vec2(0.85, 1.0);  // Game of Life glyphs: bright white, like the hero glyphs
 // Brush stroke under the pointer: glyphs move away from the wet paint and push their neighbors. No box is cleared.
 const int BRUSH_REACH = 4;             // boxes on each side used to measure the wetness slope
 const float BRUSH_PUSH = 2.2;          // boxes a glyph moves per unit of wetness slope

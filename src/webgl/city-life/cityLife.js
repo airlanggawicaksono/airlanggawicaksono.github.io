@@ -3,6 +3,7 @@ import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
 import { PATTERNS, createLifeGrid, placePattern, placeRandomSoup, stepLife } from '../../lib/gameOfLife.js';
+import { resizeGlyphAtlas } from '../shared/glyphAtlas.js';
 
 /** Box size in CSS pixels. Every box is one pixel of the hero text or a Game of Life cell. */
 const CELL_SIZE = 8;
@@ -14,8 +15,8 @@ const LIFE_STEPS_PER_SECOND = 8;
 const MAX_AGE = 48;
 /** Share of all cells alive when the page opens. */
 const START_DENSITY = 0.05;
-/** New life starts at the edge of the hero letters this often, in seconds. */
-const TEXT_SPAWN_SECONDS = 0.12;
+/** New life starts at the edge of the letters this often, in seconds. 0.5 keeps the grid calm. */
+const TEXT_SPAWN_SECONDS = 0.5;
 /** Random tries to find a box on the edge of a letter for one spawn. */
 const TEXT_SPAWN_TRIES = 40;
 /** Share of text spawns that are a small burst (R-pentomino); the rest are gliders that fly away from the letter. */
@@ -113,6 +114,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, aside, butt
    *          brush: Float32Array, hasWetPaint: boolean } | null}
    */
   let state = null;
+  /** Box size in device pixels that the glyph atlas was drawn for. */
+  let atlasCellDevice = 0;
   let stepTimer = 0;
   let spawnTimer = 0;
 
@@ -317,6 +320,11 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, aside, butt
     const targetCellSize = viewport.width < NARROW_WIDTH ? CELL_SIZE_NARROW : CELL_SIZE;
     const cellDevice = Math.max(3, Math.round(targetCellSize * pixelRatio));
     const cellSize = cellDevice / pixelRatio;
+    // The atlas has one texel per device pixel of a box, so it is redrawn when the box size changes.
+    if (cellDevice !== atlasCellDevice) {
+      resizeGlyphAtlas(glyphs, cellDevice);
+      atlasCellDevice = cellDevice;
+    }
     if (!state || state.width !== viewport.width || state.height !== viewport.height || state.cellSize !== cellSize) {
       build(viewport, cellSize);
     }

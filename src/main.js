@@ -29,7 +29,7 @@ const ABOUT_FONT = '400 96px "Press Start 2P"';
 const ASIDE_LINES = ['In between times', 'Above Space.'];
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
-const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT, '400 56px "VT323"'];
+const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT];
 
 function loadCanvasFonts() {
   return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
