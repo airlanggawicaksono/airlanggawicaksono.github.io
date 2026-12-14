@@ -10,7 +10,11 @@
 
     <header class="topbar">
       <a class="brand" href="#top">A. wicaksono<br />leksono. P.</a>
-      <div class="topbar-col"></div>
+      <nav class="topbar-col" aria-label="Sections">
+        <a href="#about">[About me]</a>
+        <a href="#research">[Research]</a>
+        <a href="#journal">[Writings]</a>
+      </nav>
       <div class="topbar-col">
         <a href="https://scholar.google.com/citations?user=gg3uCsYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a>
         <a href="mailto:wlap.atacama@gmail.com">wlap.atacama@gmail.com</a>
@@ -28,7 +32,7 @@
         </h1>
       </section>
 
-      <section class="about">
+      <section class="about" id="about">
         <!-- Three columns: text on the left, the butterfly in the middle of the page, text on the right. -->
         <div class="about-block">
           <h2 id="about-type" class="about-type">
@@ -43,6 +47,15 @@
           <h2 id="aside-type" class="aside-type">
             <span class="aside-type-text">In between times<br />Above Space.</span>
           </h2>
+        </div>
+
+        <!-- About me: the photo frame waits for the owner's childhood photo. Text from the old site. -->
+        <div class="about-bio">
+          <figure class="about-photo"><span>[photo]</span></figure>
+          <div class="about-text">
+            <h2 class="section-title">About me</h2>
+            <p>Hi! I’m Wicaksono Leksono Muhamad, an AI Software Engineer focused on LLM systems, NLP, and ML deployment. I build production AI applications with LangGraph, RAG, PyTorch, Docker, and Kubernetes, with deployed systems in education, healthcare, and climate policy, and first-author papers at ACL-affiliated shared tasks.</p>
+          </div>
         </div>
       </section>
 

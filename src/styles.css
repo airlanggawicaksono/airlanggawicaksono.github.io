@@ -230,6 +230,47 @@ main,
   text-align: right;
 }
 
+/* Header links scroll to their section. */
+html {
+  scroll-behavior: smooth;
+}
+
+/* About me: photo frame on the left, text on the right. */
+.about-bio {
+  display: grid;
+  grid-template-columns: minmax(140px, 240px) minmax(0, 62ch);
+  gap: var(--gutter);
+  align-items: start;
+  width: 100%;
+  margin-top: 80px;
+}
+
+.about-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.about-text p {
+  margin: 0 0 16px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+@media (max-width: 760px) {
+  .about-bio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .about-photo {
+    width: min(240px, 60vw);
+  }
+}
+
 /* Research, updates and writings: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
 .research,
 .journal {
