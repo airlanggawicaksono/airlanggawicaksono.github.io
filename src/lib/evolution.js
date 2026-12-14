@@ -1,26 +1,61 @@
 /**
- * Horse in motion: three horses gallop in place, each at its own point of the stride,
- * while stones on the ground slide back. The loop never ends and never jumps.
- * The canvas is redrawn every frame. With WebGL the box grid reads it as a mask and draws
- * the horses with glyphs; without WebGL the canvas itself is shown.
+ * The Horse in Motion, after the 1878 photo sequence by Eadweard Muybridge: three horses with jockeys
+ * gallop in place, each at another moment of the same stride, while the ground slides back.
+ * The gait is a transverse gallop: hind left, hind right, fore left, fore right touch down one after
+ * the other, then all four hooves leave the ground with the legs gathered under the body.
+ * The canvas is redrawn every frame. With WebGL the box grid reads it as a mask and draws the horses
+ * with glyphs; without WebGL the canvas itself is shown.
  */
 
 const WIDTH = 640;
-const HEIGHT = 180;
+const HEIGHT = 190;
 /** Canvas y of the ground line. */
-const GROUND = 166;
-const HORSE_SCALE = 1.1;
+const GROUND = 176;
+const HORSE_SCALE = 0.9;
 /** Ground point under the middle of each horse. */
 const HORSE_X = [112, 322, 532];
-/** Stride offset of each horse, so the three show different moments of the gallop. */
-const HORSE_PHASE = [0, 2.1, 4.2];
-/** Gallop cycle speed in radians per second. */
-const GALLOP_PER_SECOND = 9;
-/** Pixels per second that the ground stones slide back. */
-const GROUND_SPEED = 260;
+/** Stride offset of each horse as a share of the cycle, so the three show different moments. */
+const HORSE_PHASE = [0, 1 / 3, 2 / 3];
+/** Strides per second; a real gallop is about two. */
+const STRIDES_PER_SECOND = 1.6;
+/** Share of the cycle that one hoof stays on the ground. */
+const STANCE = 0.3;
+/** Half of the distance a hoof moves back while it is on the ground, in horse units. */
+const STRIDE_HALF = 30;
+/** Ground speed that matches the hooves on the ground, so nothing slides. */
+const GROUND_SPEED = ((2 * STRIDE_HALF * STRIDES_PER_SECOND) / STANCE) * HORSE_SCALE;
 const STONE_SPACING = 46;
+const UPPER_LEG = 34;
+const LOWER_LEG = 34;
 
+/**
+ * Legs: hip point, touchdown time in the cycle, hoof lift, joint side.
+ * Joint side -1 puts the knee forward (front legs), 1 puts the hock back (hind legs).
+ */
+const LEGS = [
+  { hip: [-36, -60], touchdown: 0, lift: 24, side: 1 },
+  { hip: [-30, -60], touchdown: 0.1, lift: 24, side: 1 },
+  { hip: [30, -60], touchdown: 0.3, lift: 30, side: -1 },
+  { hip: [36, -60], touchdown: 0.4, lift: 30, side: -1 },
+];
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const smoothstep = (value) => {
+  const share = clamp(value, 0, 1);
+  return share * share * (3 - 2 * share);
+};
 const add = (point, offset) => [point[0] + offset[0], point[1] + offset[1]];
+const fract = (value) => value - Math.floor(value);
+
+/** Knee or hock of a two-part leg from start to end; side picks the bend direction. */
+function solveJoint(start, end, upper, lower, side) {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const distance = Math.min(Math.hypot(dx, dy), upper + lower - 0.01) || 0.01;
+  const angle = Math.atan2(dy, dx);
+  const bend = Math.acos(clamp((upper * upper + distance * distance - lower * lower) / (2 * upper * distance), -1, 1));
+  return [start[0] + Math.cos(angle + bend * side) * upper, start[1] + Math.sin(angle + bend * side) * upper];
+}
 
 /** @param {CanvasRenderingContext2D} context */
 function dot(context, point, radius) {
@@ -47,68 +82,88 @@ function segment(context, a, b, wa, wb) {
   dot(context, b, wb / 2);
 }
 
-/** Mane strands along the neck, slanted backward. */
-function mane(context, a, b, count, length) {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const size = Math.hypot(dx, dy) || 1;
-  const tangent = [dx / size, dy / size];
-  const normal = [tangent[1], -tangent[0]];
-  context.lineWidth = 4;
-  for (let index = 1; index <= count; index += 1) {
-    const share = index / (count + 1);
-    const base = [a[0] + dx * share, a[1] + dy * share];
-    context.beginPath();
-    context.moveTo(base[0], base[1]);
-    context.lineTo(base[0] + (normal[0] - tangent[0]) * length, base[1] + (normal[1] - tangent[1]) * length);
-    context.stroke();
-  }
+/**
+ * Hoof position relative to the ground point under the hip.
+ * On the ground the hoof moves straight back; in the air it lifts and swings forward.
+ */
+function hoofAt(leg, cycle) {
+  const time = fract(cycle - leg.touchdown);
+  if (time < STANCE) return [STRIDE_HALF - (2 * STRIDE_HALF * time) / STANCE, 0];
+  const swing = (time - STANCE) / (1 - STANCE);
+  return [-STRIDE_HALF + 2 * STRIDE_HALF * smoothstep(swing), -leg.lift * Math.sin(Math.PI * swing)];
 }
 
 /**
- * One galloping horse around a ground point.
+ * One galloping horse with a jockey around a ground point.
  * @param {CanvasRenderingContext2D} context
  * @param {number} anchorX canvas x on the ground under the middle of the horse
- * @param {number} gallop stride cycle in radians
+ * @param {number} cycle stride position, one unit per stride
  */
-function drawHorse(context, anchorX, gallop) {
+function drawHorse(context, anchorX, cycle) {
   context.save();
   context.translate(anchorX, GROUND);
   context.scale(HORSE_SCALE, HORSE_SCALE);
 
-  // The body rises when all legs leave the ground and dips when they land.
-  const bob = -5 * Math.abs(Math.sin(gallop));
-  const nod = 4 * Math.sin(gallop);
+  // The body is highest while all hooves are in the air and dips when the front legs land.
+  const time = fract(cycle);
+  const lift = -5 * Math.cos(2 * Math.PI * (time - 0.85));
+  const pitch = 4 * Math.sin(2 * Math.PI * (time - 0.45));
+  const nod = 5 * Math.sin(2 * Math.PI * (time - 0.35));
 
-  // Legs: the front pair and the back pair move half a cycle apart; lower legs fold while lifted.
-  [
-    [[30, -50], 0, 1],
-    [[22, -50], 0.6, 1],
-    [[-32, -50], Math.PI, 0.6],
-    [[-40, -50], Math.PI + 0.6, 0.6],
-  ].forEach(([hipPoint, legOffset, foldShare]) => {
-    const hip = add(hipPoint, [0, bob]);
-    const angle = 0.55 * Math.sin(gallop + legOffset);
-    const fold = 1.1 * Math.max(0, Math.sin(gallop + legOffset + Math.PI / 2)) * foldShare;
-    const knee = add(hip, [Math.sin(angle) * 26, Math.cos(angle) * 26]);
-    const hoof = add(knee, [Math.sin(angle - fold) * 26, Math.cos(angle - fold) * 26]);
-    segment(context, hip, knee, 12, 9);
-    segment(context, knee, hoof, 8, 6);
+  // Legs on the far side first, so the near legs cover them.
+  LEGS.forEach((leg) => {
+    const front = leg.hip[0] > 0;
+    const hip = add(leg.hip, [0, lift + (front ? pitch : -pitch)]);
+    const hoof = add(hoofAt(leg, cycle), [leg.hip[0], -4]);
+    const joint = solveJoint(hip, hoof, UPPER_LEG, LOWER_LEG, leg.side);
+    segment(context, hip, joint, 13, 9);
+    segment(context, joint, hoof, 8, 6);
     dot(context, hoof, 5);
   });
 
   // Body, chest, rump, neck, head, ear, mane and a tail that streams back.
+  const y = (front) => (front ? pitch : -pitch) + lift;
   context.beginPath();
-  context.ellipse(0, -64 + bob, 48, 19, 0, 0, Math.PI * 2);
+  context.ellipse(0, -72 + lift, 50, 20, (pitch * 2) / 100, 0, Math.PI * 2);
   context.fill();
-  dot(context, [36, -64 + bob], 18);
-  dot(context, [-36, -62 + bob], 19);
-  const neckTop = [60, -106 + bob + nod];
-  segment(context, [36, -72 + bob], neckTop, 22, 13);
-  segment(context, neckTop, [84, -94 + bob + nod], 15, 9);
+  dot(context, [36, -72 + y(true)], 19);
+  dot(context, [-36, -70 + y(false)], 20);
+  const neckTop = [64, -112 + y(true) + nod];
+  segment(context, [38, -80 + y(true)], neckTop, 22, 13);
+  segment(context, neckTop, [90, -98 + y(true) + nod], 15, 9);
   segment(context, add(neckTop, [-2, -4]), add(neckTop, [-5, -16]), 6, 2);
-  mane(context, [36, -76 + bob], neckTop, 4, 9);
-  segment(context, [-48, -70 + bob], [-74, -56 + bob + 6 * Math.sin(gallop)], 11, 4);
+  context.lineWidth = 4;
+  for (let index = 1; index <= 4; index += 1) {
+    const share = index / 5;
+    const base = [38 + (neckTop[0] - 38) * share, -84 + y(true) + (neckTop[1] + 4 - (-84 + y(true))) * share];
+    context.beginPath();
+    context.moveTo(base[0], base[1]);
+    context.lineTo(base[0] - 11, base[1] - 4);
+    context.stroke();
+  }
+  segment(context, [-50, -78 + y(false)], [-80, -66 + y(false) + 5 * Math.sin(2 * Math.PI * time)], 11, 4);
+
+  // Jockey crouched forward over the withers, knees high, hands on the reins.
+  const seat = [8, -94 + lift];
+  const knee = [24, -86 + lift];
+  const stirrup = [16, -66 + lift];
+  segment(context, seat, knee, 15, 12);
+  segment(context, knee, stirrup, 11, 9);
+  segment(context, stirrup, add(stirrup, [10, 1]), 8, 6);
+  const shoulder = [34, -116 + lift];
+  segment(context, seat, shoulder, 18, 20);
+  const head = [44, -126 + lift];
+  dot(context, head, 9);
+  segment(context, add(head, [-6, -5]), add(head, [10, -6]), 7, 4);
+  const hand = [62, -104 + lift + nod * 0.5];
+  const elbow = solveJoint(shoulder, hand, 18, 18, 1);
+  segment(context, shoulder, elbow, 9, 8);
+  segment(context, elbow, hand, 8, 6);
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(hand[0], hand[1]);
+  context.lineTo(90, -98 + y(true) + nod);
+  context.stroke();
   context.restore();
 }
 
@@ -124,16 +179,16 @@ function drawFrame(context, seconds) {
   context.lineCap = 'round';
   context.lineJoin = 'round';
 
-  // Ground line and stones that slide back, so the horses look like they move forward.
+  // Ground line and stones that slide back at the same speed as the hooves on the ground.
   context.lineWidth = 3;
   context.beginPath();
-  context.moveTo(0, GROUND + 6);
-  context.lineTo(WIDTH, GROUND + 6);
+  context.moveTo(0, GROUND + 4);
+  context.lineTo(WIDTH, GROUND + 4);
   context.stroke();
   const shift = (seconds * GROUND_SPEED) % STONE_SPACING;
-  for (let x = -shift; x < WIDTH; x += STONE_SPACING) dot(context, [x, GROUND + 12], 2.5);
+  for (let x = -shift; x < WIDTH; x += STONE_SPACING) dot(context, [x, GROUND + 10], 2.5);
 
-  HORSE_X.forEach((x, index) => drawHorse(context, x, seconds * GALLOP_PER_SECOND + HORSE_PHASE[index]));
+  HORSE_X.forEach((x, index) => drawHorse(context, x, seconds * STRIDES_PER_SECOND + HORSE_PHASE[index]));
 }
 
 /**

@@ -302,10 +302,10 @@ html {
   padding: 40px var(--gutter) 200px;
 }
 
-/* Same ratio as the horse canvas (640 x 180). */
+/* Same ratio as the horse canvas (640 x 190). */
 .evolution-stage {
   width: min(92vw, 900px);
-  aspect-ratio: 640 / 180;
+  aspect-ratio: 640 / 190;
 }
 
 .evolution-stage canvas {
