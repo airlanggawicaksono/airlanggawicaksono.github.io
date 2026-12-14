@@ -259,6 +259,12 @@ html {
   line-height: 1.6;
 }
 
+/* The crossed out idioms are the joke: both right answers are struck, the wrong mix stays. */
+.intro .about-lead del {
+  color: var(--muted);
+  text-decoration-thickness: 2px;
+}
+
 /* The role line looks like the header text: small, uppercase, muted. */
 .intro .about-role {
   margin-top: 32px;
