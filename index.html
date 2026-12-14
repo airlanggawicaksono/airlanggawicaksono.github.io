@@ -54,8 +54,15 @@
           <div class="butterfly" aria-hidden="true"></div>
         </div>
 
-        <!-- A short story built only from facts in the CV. -->
-        <p class="about-story">Wicaksono started with mathematics: a B.A.Sc. in Computational and Applied Mathematics at Institut Teknologi Sepuluh Nopember, Surabaya. In the same years came web development in Malang, from a tourism platform with 400+ daily users to wedding invitations and a local market event. In 2022 Wicaksono joined Mantera Studio Research Lab, which grew into leading its engineering and publishing its research. In 2024 came a Master of Artificial Intelligence at Universitas Gadjah Mada, and now research there on fast, energy-efficient models for edge hardware.</p>
+        <!-- Timeline from the CV; items alternate between the left and the right side. -->
+        <ol class="timeline">
+          <li><time>2018 - 2022</time>Studied computational and applied mathematics at ITS Surabaya.</li>
+          <li><time>2019 - 2022</time>Built websites in Malang, including What’s On Malang with 400+ daily users.</li>
+          <li><time>2022</time>Joined Mantera Studio Research Lab. Now leads its engineering.</li>
+          <li><time>2024 - 2025</time>Master of Artificial Intelligence at UGM.</li>
+          <li><time>2025</time>Led the ML work of a national grant on mental health screening.</li>
+          <li><time>2026</time>First author at SemEval-2026 and BEA 2026. Researches edge models at UGM.</li>
+        </ol>
 
       </section>
 
@@ -71,12 +78,12 @@
           <li class="cv-entry">
             <h3>Improving Lexical Difficulty Prediction with Context-Aligned Contrastive Learning and Ridge Ensembling</h3>
             <p class="cv-meta">First Author (Mantera Studio) · BEA 2026 Shared Task (ACL) · <a href="https://arxiv.org/abs/2605.08950" target="_blank" rel="noopener">arXiv:2605.08950</a></p>
-            <p>Ridge ensemble over XLM-RoBERTa and mDeBERTa with ordinal soft contrastive learning; top-15 across all L1 groups (14th Spanish, 11th German, 7th Mandarin).</p>
+            <p>Ridge ensemble over XLM-RoBERTa and mDeBERTa with ordinal soft contrastive learning. Top-15 across all L1 groups (14th Spanish, 11th German, 7th Mandarin).</p>
           </li>
           <li class="cv-entry">
             <h3>Aligning Implied Statements for Implicit Hate Speech Generalizability</h3>
             <p class="cv-meta">First Author · under review (OpenReview)</p>
-            <p>Triplet contrastive learning with context-bounded semi-hard negatives; +4-8% out-of-domain F1 across three benchmarks.</p>
+            <p>Triplet contrastive learning with context-bounded semi-hard negatives. +4-8% out-of-domain F1 across three benchmarks.</p>
           </li>
           <li class="cv-entry">
             <h3>On-Edge Device Optimization Using Multiple Classification Method for a Cat and Dog Audio Classifier</h3>
@@ -107,7 +114,7 @@
           <li class="cv-entry">
             <h3>Research Assistant, Software Engineering Lab</h3>
             <p class="cv-meta">Universitas Gadjah Mada, Yogyakarta · Mar 2025 - Oct 2025</p>
-            <p>Led the ML workstream for a national grant: PHQ-aligned LLM screening with facial affect analysis, evaluated on 302 samples. Built LLM tooling for user-story quality checks.</p>
+            <p>Led the ML workstream for a national grant on PHQ-aligned LLM screening with facial affect analysis, evaluated on 302 samples. Built LLM tooling for user-story quality checks.</p>
           </li>
           <li class="cv-entry">
             <h3>Web Developer</h3>
@@ -128,17 +135,17 @@
           <li class="cv-entry">
             <h3>Mental Health Screening Platform</h3>
             <p class="cv-meta">Mantera Studio · Flask, LangGraph, LangChain, PyTorch, LiteRT</p>
-            <p>PHQ + CPAS screening with LangGraph agentic orchestration for 40+ concurrent sessions; p95 latency and serving cost cut 90%.</p>
+            <p>PHQ + CPAS screening with LangGraph agentic orchestration for 40+ concurrent sessions. Cut p95 latency and serving cost by 90%.</p>
           </li>
           <li class="cv-entry">
-            <h3>RAG Chatbots: TASYA &amp; IndoClimate</h3>
+            <h3>TASYA &amp; IndoClimate RAG Chatbots</h3>
             <p class="cv-meta">Mantera Studio x UGM, Deakin · Flask, React, ChromaDB, LangGraph</p>
             <p>WhatsApp and REST RAG services over institutional docs and Indonesian climate legislation, about 2,000 pages indexed.</p>
           </li>
           <li class="cv-entry">
             <h3>SOC Dashboard</h3>
             <p class="cv-meta">Mantera Studio, under NDA · Vite, Redux Toolkit, Go, LangGraph, LangSmith</p>
-            <p>Domain-driven frontend refactor that cut redundant code 70%; telemetry, tracing, audit logging and LLM log summaries.</p>
+            <p>Domain-driven frontend refactor that cut redundant code 70%, plus telemetry, tracing, audit logging and LLM log summaries.</p>
           </li>
           <li class="cv-entry">
             <h3>Sijinak Attendance System</h3>
@@ -186,6 +193,12 @@
           <li>[Mathematics and Physics]</li>
           <li>[Philosophy]</li>
         </ul>
+      </section>
+
+      <!-- ASCII evolution at the bottom of the page; src/lib/evolution.js animates it. -->
+      <section class="evolution" aria-label="ASCII evolution from an ape to a laughing man with a gun and a cigarette">
+        <pre id="evolution-art" class="evolution-art" aria-hidden="true"></pre>
+        <p id="evolution-caption" class="evolution-caption" aria-hidden="true"></p>
       </section>
     </main>
 

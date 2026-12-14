@@ -270,12 +270,51 @@ html {
 }
 
 
-/* Story under the about block: plain body text, one readable column. */
-.about-story {
-  max-width: 720px;
+/* Timeline under the about block: items alternate between the left and the right side. */
+.timeline {
+  display: grid;
+  gap: 16px;
+  width: 100%;
   margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
   font-size: 22px;
-  line-height: 1.3;
+  line-height: 1.25;
+}
+
+.timeline li {
+  width: min(100%, 440px);
+}
+
+.timeline li:nth-child(even) {
+  justify-self: end;
+  text-align: right;
+}
+
+.timeline time {
+  display: block;
+  color: var(--muted);
+}
+
+/* Evolution animation: the last thing on the page; the bottom padding keeps it clear of the fixed footer. */
+.evolution {
+  position: relative;
+  padding: 40px var(--gutter) 200px;
+}
+
+.evolution-art {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(10px, 1.6vw, 22px);
+  line-height: 1;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.evolution-caption {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  color: var(--muted);
 }
 
 /* CV sections: VT323 body text stays readable at length; titles reuse .section-title. */
@@ -330,8 +369,7 @@ html {
 /* Interest: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
 .research {
   position: relative;
-  /* The bottom padding keeps the last item clear of the fixed footer. */
-  padding: 40px var(--gutter) 200px;
+  padding: 40px var(--gutter);
   scroll-margin-top: 40px;
 }
 
@@ -399,6 +437,12 @@ html {
 
   .butterfly {
     width: min(34vw, 140px);
+  }
+
+  /* Phones: every timeline item is left aligned. */
+  .timeline li:nth-child(even) {
+    justify-self: start;
+    text-align: left;
   }
 
   /* Phones: skills labels sit above their values. */

@@ -7,6 +7,7 @@ import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { renderTextImage } from './lib/renderTextImage.js';
 import { renderSvgMask } from './lib/renderSvgMask.js';
 import butterflySvg from './assets/butterfly.svg?raw';
+import { startEvolution } from './lib/evolution.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -44,6 +45,8 @@ async function main() {
   butterflyElement.innerHTML = butterflySvg;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Plain text animation, so it also runs without WebGL.
+  startEvolution(document.querySelector('#evolution-art'), document.querySelector('#evolution-caption'), reducedMotion);
 
   let stage;
   try {
