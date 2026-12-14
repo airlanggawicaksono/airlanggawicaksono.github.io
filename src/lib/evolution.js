@@ -1,21 +1,26 @@
 /**
- * The Horse in Motion, after the 1878 photo sequence by Eadweard Muybridge: three horses with jockeys
- * gallop in place, each at another moment of the same stride, while the ground slides back.
+ * The Horse in Motion, after the 1878 photo sequence by Eadweard Muybridge: a film strip of four frames
+ * fills the width and moves right to left without end, like a camera pan. In every frame a horse with
+ * a jockey gallops forward at another moment of the same stride, while the ground slides back.
  * The gait is a transverse gallop: hind left, hind right, fore left, fore right touch down one after
  * the other, then all four hooves leave the ground with the legs gathered under the body.
  * The canvas is redrawn every frame. With WebGL the box grid reads it as a mask and draws the horses
  * with glyphs; without WebGL the canvas itself is shown.
  */
 
-const WIDTH = 640;
-const HEIGHT = 190;
-/** Canvas y of the ground line. */
-const GROUND = 176;
-const HORSE_SCALE = 0.9;
-/** Ground point under the middle of each horse. */
-const HORSE_X = [112, 322, 532];
-/** Stride offset of each horse as a share of the cycle, so the three show different moments. */
-const HORSE_PHASE = [0, 1 / 3, 2 / 3];
+const WIDTH = 800;
+const HEIGHT = 200;
+/** Canvas y of the ground line inside each frame. */
+const GROUND = 178;
+const HORSE_SCALE = 0.95;
+/** Four film frames fill the canvas width; the strip moves right to left like a camera pan. */
+const FRAME_COUNT = 4;
+const FRAME_WIDTH = WIDTH / FRAME_COUNT;
+const FRAME_GAP = 10;
+/** Pixels per second that the film strip moves to the left. */
+const STRIP_SPEED = 60;
+/** Stride offset between two neighbour frames, so each frame shows another moment. */
+const FRAME_PHASE = 1 / FRAME_COUNT;
 /** Strides per second; a real gallop is about two. */
 const STRIDES_PER_SECOND = 1.6;
 /** Share of the cycle that one hoof stays on the ground. */
@@ -179,16 +184,51 @@ function drawFrame(context, seconds) {
   context.lineCap = 'round';
   context.lineJoin = 'round';
 
-  // Ground line and stones that slide back at the same speed as the hooves on the ground.
+  // The strip moves left; every frame keeps its number, so its horse keeps galloping as it moves.
+  const travel = seconds * STRIP_SPEED;
+  const firstFrame = Math.floor(travel / FRAME_WIDTH);
+  const offset = travel - firstFrame * FRAME_WIDTH;
+  for (let slot = 0; slot <= FRAME_COUNT; slot += 1) {
+    const frameNumber = firstFrame + slot;
+    const left = slot * FRAME_WIDTH - offset;
+    drawFilmFrame(context, left, seconds, frameNumber);
+  }
+}
+
+/**
+ * One film frame: a border, sprocket holes, the ground and one horse at its own moment of the stride.
+ * @param {CanvasRenderingContext2D} context
+ * @param {number} left canvas x of the frame
+ * @param {number} seconds time since start
+ * @param {number} frameNumber position of the frame on the strip
+ */
+function drawFilmFrame(context, left, seconds, frameNumber) {
+  const x = left + FRAME_GAP / 2;
+  const width = FRAME_WIDTH - FRAME_GAP;
+  context.save();
   context.lineWidth = 3;
+  context.strokeRect(x, 14, width, HEIGHT - 28);
+  // Sprocket holes above and below the picture, like a film strip.
+  for (let hole = 0; hole < 5; hole += 1) {
+    const holeX = x + 10 + hole * ((width - 28) / 4);
+    context.fillRect(holeX, 2, 8, 6);
+    context.fillRect(holeX, HEIGHT - 8, 8, 6);
+  }
   context.beginPath();
-  context.moveTo(0, GROUND + 4);
-  context.lineTo(WIDTH, GROUND + 4);
+  context.rect(x + 2, 16, width - 4, HEIGHT - 32);
+  context.clip();
+
+  // Ground line and stones that slide back at the same speed as the hooves on the ground.
+  context.beginPath();
+  context.moveTo(x, GROUND + 4);
+  context.lineTo(x + width, GROUND + 4);
   context.stroke();
   const shift = (seconds * GROUND_SPEED) % STONE_SPACING;
-  for (let x = -shift; x < WIDTH; x += STONE_SPACING) dot(context, [x, GROUND + 10], 2.5);
+  for (let stone = x - shift; stone < x + width + STONE_SPACING; stone += STONE_SPACING) dot(context, [stone, GROUND + 10], 2.5);
 
-  HORSE_X.forEach((x, index) => drawHorse(context, x, seconds * STRIDES_PER_SECOND + HORSE_PHASE[index]));
+  const phase = seconds * STRIDES_PER_SECOND + frameNumber * FRAME_PHASE;
+  drawHorse(context, x + width / 2 - 4, phase);
+  context.restore();
 }
 
 /**
