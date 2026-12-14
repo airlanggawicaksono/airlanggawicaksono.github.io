@@ -135,7 +135,8 @@ main,
   position: relative;
   min-height: 100vh;
   display: flex;
-  align-items: center;
+  /* The text sits at the top of its section; the top padding keeps it below the fixed header. */
+  align-items: flex-start;
   padding: 120px var(--gutter) 160px;
 }
 
