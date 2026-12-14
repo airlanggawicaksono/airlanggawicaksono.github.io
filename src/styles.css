@@ -130,7 +130,7 @@ main,
   text-transform: uppercase;
 }
 
-/* About: a smaller ASCII text on the left, one font pixel per box. */
+/* About: normal text on the left that breaks into ASCII glyphs under the brush. */
 .about {
   position: relative;
   min-height: 100vh;
@@ -139,11 +139,8 @@ main,
   padding: 120px var(--gutter) 160px;
 }
 
-.about-area {
-  width: 100%;
-}
-
 .about-type {
+  width: min(78vw, 1180px);
   margin: 0;
 }
 
@@ -156,9 +153,9 @@ main,
   clip-path: none;
   white-space: normal;
   font-family: var(--display);
-  font-size: 14px;
+  font-size: clamp(16px, 4vw, 64px);
   font-weight: 400;
-  line-height: 1.6;
+  line-height: 1.2;
 }
 
 /* Footer: stays at the bottom of the screen while the page scrolls, like the header. */
