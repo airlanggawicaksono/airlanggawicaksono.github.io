@@ -250,8 +250,14 @@ html {
 
 /* The first line is the introduction itself, so it is bigger and white. */
 .about-bio .about-lead {
-  margin-bottom: 24px;
+  margin-bottom: 8px;
   font-size: clamp(24px, 2.4vw, 32px);
+  color: var(--fg);
+}
+
+/* The role line sits right under the opening line, white but at body size. */
+.about-bio .about-role {
+  margin-bottom: 24px;
   color: var(--fg);
 }
 
