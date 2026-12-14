@@ -23,42 +23,53 @@ const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
 const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to white
-const float RIPPLE_SPEED = 160.0;      // CSS px per second
-const float RIPPLE_LIFETIME = 0.9;     // seconds
-const float RIPPLE_WIDTH = 14.0;       // CSS px, ring thickness
-const float RIPPLE_PUSH = 12.0;        // CSS px a glyph moves outward on a ring
-const float REPEL_RADIUS = 90.0;       // CSS px around the pointer where glyphs move away
-const float REPEL_PUSH = 24.0;         // CSS px, largest move away from the pointer
-const float PI = 3.14159265;
+// Holes along the pointer path: no glyph inside a hole, glyphs around it move away and come back later.
+const float HOLE_RADIUS = 22.0;        // CSS px, radius of one hole
+const float HOLE_OPEN = 0.15;          // seconds for a hole to open
+const float HOLE_HOLD = 1.2;           // seconds a hole stays fully open
+const float HOLE_LIFETIME = 3.2;       // seconds until the glyphs are back in their boxes
+const float HOLE_WOBBLE = 0.15;        // share of the radius the hole edge moves, like a water ripple
+const float HOLE_WOBBLE_SPEED = 18.0;  // radians per second of the edge movement
 // Leak: in some columns, glyphs drip down from the bottom of the hero letters.
 const int DRIP_MAX_CELLS = 20;
 const float DRIP_COLUMN_SHARE = 0.35;  // share of columns that drip
 const float DRIP_CYCLE = 4.0;          // seconds for one drip to grow, before the speed factor per column
 const vec2 DRIP_TONE = vec2(0.75, 1.0);
 
-// How far glyphs move at a page point: xy = outward move in CSS px, z = strength 0..1.
-// Rings from pointer moves push glyphs outward; near the pointer, glyphs move away from it.
-vec3 displacementAt(vec2 point) {
-  vec2 push = vec2(0.0);
+// Glyphs flow away from a hole like water. A glyph at distance s from the center moves to
+// distance sqrt(s * s + radius * radius). The area is kept, so glyphs do not pile up in one box,
+// and the glyphs around the hole move a little too. Works backwards: `point` becomes the source point.
+// Returns false when the point is inside the hole, where no glyph is shown.
+bool moveOutOfHole(inout vec2 point, inout float strength, vec2 center, float radius) {
+  if (radius <= 0.0) return true;
+  vec2 offset = point - center;
+  float distanceSquared = dot(offset, offset);
+  float radiusSquared = radius * radius;
+  if (distanceSquared <= radiusSquared) return false;
+  float distanceToCenter = sqrt(distanceSquared);
+  point = center + offset * (sqrt(distanceSquared - radiusSquared) / distanceToCenter);
+  strength = max(strength, 1.0 - smoothstep(radius, radius * 3.0, distanceToCenter));
+  return true;
+}
+
+// Hole radius over its age: opens fast, stays open, then closes slowly; the edge moves like a ripple.
+float holeRadius(float age) {
+  if (age < 0.0 || age > HOLE_LIFETIME) return 0.0;
+  float open = smoothstep(0.0, HOLE_OPEN, age) * (1.0 - smoothstep(HOLE_HOLD, HOLE_LIFETIME, age));
+  float wobble = 1.0 + HOLE_WOBBLE * sin(age * HOLE_WOBBLE_SPEED) * exp(-age * 3.0);
+  return HOLE_RADIUS * open * wobble;
+}
+
+// Source of the glyph shown at a page point: xy = source point in page CSS px,
+// z = how close the point is to a hole edge 0..1, w = 0 when the point is inside a hole.
+vec4 sourceAt(vec2 point) {
   float strength = 0.0;
+  if (!moveOutOfHole(point, strength, uPointer.xy, HOLE_RADIUS * uPointer.z)) return vec4(point, 1.0, 0.0);
   for (int index = 0; index < RIPPLE_COUNT; index++) {
-    vec3 ripple = uRipples[index];
-    float age = uTime - ripple.z;
-    if (age < 0.0 || age > RIPPLE_LIFETIME) continue;
-    vec2 offset = point - ripple.xy;
-    float distanceToCenter = length(offset);
-    float ring = 1.0 - smoothstep(0.0, RIPPLE_WIDTH, abs(distanceToCenter - age * RIPPLE_SPEED));
-    float wave = ring * (1.0 - age / RIPPLE_LIFETIME);
-    push += offset / max(distanceToCenter, 0.001) * wave * RIPPLE_PUSH;
-    strength += wave;
+    vec3 hole = uRipples[index];
+    if (!moveOutOfHole(point, strength, hole.xy, holeRadius(uTime - hole.z))) return vec4(point, 1.0, 0.0);
   }
-  vec2 offset = point - uPointer.xy;
-  float distanceToPointer = length(offset);
-  // Zero at the pointer and at the radius edge, largest between them, so no glyph is lost.
-  float repel = uPointer.z * sin(PI * clamp(distanceToPointer / REPEL_RADIUS, 0.0, 1.0));
-  push += offset / max(distanceToPointer, 0.001) * repel * REPEL_PUSH;
-  strength += uPointer.z * (1.0 - smoothstep(0.0, REPEL_RADIUS, distanceToPointer));
-  return vec3(push, min(strength, 1.0));
+  return vec4(point, strength, 1.0);
 }
 
 // Glyph brightness between tone.x and tone.y, changing over time per cell.
@@ -102,9 +113,14 @@ void main() {
   float box = inside.x * inside.y;
   vec3 background = BOX_COLOR * box;
 
-  // Ripple and pointer: glyphs move outward by whole boxes. Each box shows the glyph of the box it came from.
-  vec3 wave = displacementAt((cell + 0.5) * uCellSize);
-  vec2 sourceCell = cell - floor(wave.xy / uCellSize + 0.5);
+  // Pointer holes: boxes inside a hole stay empty; other boxes show the glyph of the box it came from.
+  vec4 source = sourceAt((cell + 0.5) * uCellSize);
+  if (source.w < 0.5) {
+    gl_FragColor = vec4(background, 1.0);
+    return;
+  }
+  vec3 wave = vec3(0.0, 0.0, source.z);
+  vec2 sourceCell = floor(source.xy / uCellSize);
 
   vec2 dataCell = vec2(mod(sourceCell.x, uGrid.x), mod(sourceCell.y, uGrid.y));
   vec4 data = texture2D(uCells, (dataCell + 0.5) / uGrid);

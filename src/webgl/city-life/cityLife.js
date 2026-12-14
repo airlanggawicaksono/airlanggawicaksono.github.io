@@ -24,10 +24,10 @@ const TRAIL_FADE = 0.5;
 const PATTERN_LIST = Object.values(PATTERNS);
 
 const INTRO_SECONDS = 1.2;
-/** Rings that can run at the same time; a new ring replaces the oldest one. */
-const RIPPLE_COUNT = 10;
-/** A new ring starts when the pointer has moved this many CSS pixels since the last ring. */
-const RIPPLE_STEP = 28;
+/** Holes along the pointer path that can be open at the same time; a new hole replaces the oldest one. */
+const RIPPLE_COUNT = 24;
+/** A new hole opens when the pointer has moved this many CSS pixels since the last hole. */
+const RIPPLE_STEP = 24;
 /** Glyphs stay pushed away while the pointer moved within this many seconds, then they start to return. */
 const POINTER_HOLD_SECONDS = 1.2;
 /** How fast the push away from the pointer grows, per second. */
