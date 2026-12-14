@@ -5,7 +5,6 @@ import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { renderTextImage } from './lib/renderTextImage.js';
-import { setupMenu } from './ui/menu.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -14,8 +13,8 @@ import { setupMenu } from './ui/menu.js';
  */
 /** Two rows, left aligned with each other; the block is centered on the page. */
 const HERO_LINES = ['WONDER', 'LIKE'];
-/** Line height a little larger than the 200px font, so the two rows do not touch. */
-const HERO_LINE_HEIGHT = 240;
+/** Press Start 2P capitals are about 175px tall at 200px, so 184px leaves almost no gap between the rows. */
+const HERO_LINE_HEIGHT = 184;
 const HERO_FONT = '400 200px "Press Start 2P"';
 /** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '0px';
@@ -28,7 +27,6 @@ function loadCanvasFonts() {
 }
 
 async function main() {
-  setupMenu(document.querySelector('.menu-button'), document.querySelector('#menu'));
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

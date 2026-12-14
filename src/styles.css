@@ -14,8 +14,11 @@
   box-sizing: border-box;
 }
 
+/* One page only: the page is exactly one screen high and never scrolls. */
 html,
 body {
+  height: 100%;
+  overflow: hidden;
   margin: 0;
   background: var(--bg);
   color: var(--fg);
@@ -90,79 +93,10 @@ main,
   text-transform: none;
 }
 
-.menu-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-
-.menu {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 96px var(--gutter);
-  background: var(--bg);
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.2s steps(4), visibility 0.2s;
-}
-
-.menu.is-open {
-  visibility: visible;
-  opacity: 1;
-}
-
-.menu ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.menu a {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 16px 8px;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--display);
-  font-size: clamp(20px, 5vw, 64px);
-  text-decoration: none;
-}
-
-.menu a:hover,
-.menu a:focus-visible {
-  background: var(--fg);
-  color: var(--bg);
-}
-
-.menu a span,
-.menu-note {
-  font-family: var(--mono);
-  font-size: 18px;
-  color: var(--muted);
-}
-
-.menu a:hover span,
-.menu a:focus-visible span {
-  color: var(--bg);
-}
-
-.menu-open {
-  overflow: hidden;
-}
-
-/* Hero: ASCII text in the center, small texts in the bottom corners. */
+/* Hero: ASCII text in the center, a small text in the bottom left corner. */
 .hero {
   position: relative;
-  min-height: 100vh;
+  height: 100vh;
   display: grid;
   place-items: center;
   padding: 120px var(--gutter);
@@ -212,93 +146,13 @@ main,
   left: var(--gutter);
 }
 
-.hero-corner-right {
-  right: var(--gutter);
-  max-width: 460px;
-  text-align: right;
-}
-
-.index {
-  font-size: 18px;
-  color: var(--muted);
-}
-
-h2 {
-  font-family: var(--display);
-  font-size: clamp(16px, 2.5vw, 32px);
-  font-weight: 400;
-  margin: 0 0 48px;
-}
-
-.service-list h3 {
-  margin: 12px 0;
-  font-family: var(--display);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.6;
-}
-
-.service-list p {
-  color: var(--muted);
-  line-height: 1.2;
-}
-
-.services,
-.about {
-  padding: 96px var(--gutter);
-  border-top: 1px solid var(--line);
-}
-
-.service-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gutter);
-}
-
-.about-text {
-  max-width: 900px;
-  margin: 0;
-  font-size: clamp(24px, 3vw, 40px);
-  line-height: 1.1;
-}
-
-.footer {
-  min-height: 70vh;
-  padding: 96px var(--gutter);
-  border-top: 1px solid var(--line);
-}
-
-.footer .mail {
-  font-size: 28px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
-@media (max-width: 1000px) {
-  .service-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 760px) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .topbar-col:nth-child(3),
-  .topbar-right,
-  .hero-corner-right {
+  .topbar-right {
     display: none;
-  }
-
-  .service-list {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
