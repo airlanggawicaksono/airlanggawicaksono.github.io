@@ -104,9 +104,7 @@ main,
   margin: 0;
 }
 
-.hero-type-text,
-.about-type-text,
-.aside-type-text {
+.hero-type-text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -131,7 +129,7 @@ main,
   text-transform: uppercase;
 }
 
-/* About: normal text on the left that breaks into ASCII glyphs under the brush. */
+/* About: heading, then plain text on the left and the butterfly on the right. */
 .about {
   position: relative;
   min-height: 100vh;
@@ -143,9 +141,9 @@ main,
   padding: 120px var(--gutter) 160px;
 }
 
-/* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
+/* Cybersigilism butterfly right of the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(24vw, 400px);
+  width: min(32vw, 460px);
   height: auto;
   overflow: visible;
   color: var(--fg);
@@ -163,45 +161,22 @@ main,
   visibility: hidden;
 }
 
-/* Three columns: the two side columns are equal, so the butterfly sits exactly in the middle of the page. */
+/* Two columns: the text takes the free space on the left, the butterfly sits at the right edge. */
 .about-block {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(16px, 3vw, 48px);
   width: 100%;
 }
 
-.aside-type {
-  justify-self: end;
+.about-text {
+  display: grid;
+  gap: 32px;
+}
+
+.about-block p {
   margin: 0;
-}
-
-/* --mask-width is the text canvas width (set in src/main.js), so both texts get the same letter size. */
-.about-type,
-.aside-type {
-  /* 0.018vw per canvas pixel keeps the longer right text inside its column next to the butterfly. */
-  width: min(calc(var(--mask-width, 976) * 0.018vw), calc(var(--mask-width, 976) * 0.33px));
-}
-
-.about-type {
-  justify-self: start;
-  margin: 0;
-}
-
-.no-webgl .about-type-text,
-.no-webgl .aside-type-text {
-  position: static;
-  display: block;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
-  font-family: var(--display);
-  font-size: clamp(16px, 4vw, 64px);
-  font-weight: 400;
-  line-height: 1.2;
 }
 
 /* Footer: stays at the bottom of the screen while the page scrolls, like the header. */
@@ -254,8 +229,8 @@ html {
   margin: 0;
 }
 
-/* The opening line uses the display font, like the ASCII texts above it. */
-.intro .about-lead {
+/* Big lines in the display font: the about text and the opening line of the introduction. */
+.about-lead {
   font-family: var(--display);
   font-size: clamp(18px, 3vw, 48px);
   line-height: 1.5;
@@ -330,6 +305,16 @@ html {
 
   .topbar-right {
     display: none;
+  }
+
+  /* Phones: the about text on top, the butterfly centered under it. */
+  .about-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .butterfly {
+    justify-self: center;
+    width: min(70vw, 320px);
   }
 
   /* A wider hero keeps each letter stroke thicker than one box, so no stroke falls between box centers. */
