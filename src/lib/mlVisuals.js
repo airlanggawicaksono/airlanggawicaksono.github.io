@@ -3,7 +3,8 @@
  * Each visual is a grid of characters redrawn about 12 times per second, only while it is on screen.
  * Kinds, one per section so no two look alike:
  * gradient (descent with momentum over a loss contour map), arcs (attention between words),
- * importance (feature bars), embedding (points of three languages) and hessian (curvature matrix).
+ * surface (a turning 3D loss surface with a saddle and two minima), embedding (points of three languages)
+ * and hessian (curvature matrix).
  */
 
 /** Characters from light to dense; a weight 0..1 picks one. */
@@ -24,7 +25,7 @@ const HESSIAN_SIZE = 7;
 const DEFAULT_TOKENS = {
   gradient: [],
   arcs: ['apa', 'kabar', 'how', 'are', 'you', 'wie', 'gehts'],
-  importance: ['context length', 'token frequency', 'script type', 'syntax depth', 'word length', 'layer depth'],
+  surface: [],
   embedding: [],
   hessian: [],
 };
@@ -169,31 +170,107 @@ function drawArcs(screen, seconds, words) {
   write(screen, 0, 0, 'token attention', 0.5);
 }
 
-/** Feature importance bars whose values change slowly; bars slide to their new rank instead of jumping. */
-function drawImportance(screen, seconds, features, state) {
-  const values = features.map((_, index) => (0.2 + 0.8 * (0.5 + 0.5 * Math.sin(seconds * 0.5 + index * 1.9))) * (1 - index * 0.05));
-  const order = values.map((_, index) => index).sort((a, b) => values[b] - values[a]);
-  const rank = [];
-  order.forEach((index, position) => {
-    rank[index] = position;
-  });
-  state.rows ??= features.map((_, index) => index);
-  state.rows = state.rows.map((row, index) => row + (rank[index] - row) * 0.15);
+/**
+ * 3D loss surface z = x^4/4 - x^2/2 + y^2/2 + 0.15x: a saddle between a local and a global minimum.
+ * The gradient in x is x^3 - x + 0.15; its three roots are the global minimum, the saddle and the local minimum.
+ */
+const surfaceHeight = (x, y) => x ** 4 / 4 - x ** 2 / 2 + y ** 2 / 2 + 0.15 * x;
+const surfaceGradient = (x, y) => [x ** 3 - x + 0.15, y];
 
-  const labelWidth = Math.max(...features.map((feature) => feature.length)) + 1;
-  const barWidth = Math.max(4, screen.columns - labelWidth - 6);
-  const top = Math.max(...values);
-  features.forEach((feature, index) => {
-    const y = 1 + Math.round(state.rows[index] * 2);
-    const length = Math.round((values[index] / top) * barWidth);
-    const isFirst = rank[index] === 0;
-    write(screen, 0, y, feature.padEnd(labelWidth), isFirst ? 1 : 0.55);
-    for (let bar = 0; bar < barWidth; bar += 1) {
-      put(screen, labelWidth + bar, y, bar < length ? '#' : '.', bar < length ? (isFirst ? 1 : 0.75) : 0.2);
+/** Root of x^3 - x + 0.15 near a start value, by Newton steps. */
+function surfaceRoot(start) {
+  let x = start;
+  for (let step = 0; step < 30; step += 1) x -= (x ** 3 - x + 0.15) / (3 * x * x - 1);
+  return x;
+}
+const SURFACE_POINTS = [
+  { label: 'global min', x: surfaceRoot(-1.1) },
+  { label: 'saddle', x: surfaceRoot(0.15) },
+  { label: 'local min', x: surfaceRoot(0.9) },
+];
+/** Start points of the optimizer; they take turns, so it reaches both minima and passes the saddle. */
+const SURFACE_STARTS = [[0.25, 1.4], [0.02, -1.4], [1.7, 1.2], [-1.7, -1.1]];
+const SURFACE_RUN_SECONDS = 8;
+const SURFACE_SPAN = [1.8, 1.5];
+/** Camera tilt down onto the surface, in radians. */
+const SURFACE_PITCH = 0.6;
+
+/** A wireframe loss surface that turns slowly, with a ball that rolls down by gradient descent with momentum. */
+function drawSurface(screen, seconds) {
+  const yaw = seconds * 0.25;
+  const height = screen.rows - 2;
+  const scaleX = (screen.columns - 2) / (2 * 2.3);
+  const scaleY = (scaleX * CELL_WIDTH) / ROW_HEIGHT;
+  const center = [screen.columns / 2, height * 0.62];
+  const depth = Array.from({ length: screen.rows }, () => Array(screen.columns).fill(-Infinity));
+
+  /** Screen column, row and closeness of a surface point. */
+  const project = (x, y, z) => {
+    const turnedX = x * Math.cos(yaw) - y * Math.sin(yaw);
+    const turnedY = x * Math.sin(yaw) + y * Math.cos(yaw);
+    const up = z * 0.8 * Math.cos(SURFACE_PITCH) + turnedY * Math.sin(SURFACE_PITCH);
+    const near = -turnedY * Math.cos(SURFACE_PITCH) + z * 0.8 * Math.sin(SURFACE_PITCH);
+    return [center[0] + turnedX * scaleX, center[1] - up * scaleY, near];
+  };
+  /** Put a character only if it is closer to the camera than what is already there. */
+  const plot = (x, y, char, tone) => {
+    const z = surfaceHeight(x, y);
+    const [column, row, near] = project(x, y, z);
+    const cellColumn = Math.round(column);
+    const cellRow = Math.round(row);
+    if (cellRow < 0 || cellRow >= height || cellColumn < 0 || cellColumn >= screen.columns) return;
+    if (near <= depth[cellRow][cellColumn]) return;
+    depth[cellRow][cellColumn] = near;
+    put(screen, cellColumn, cellRow, char, tone);
+  };
+
+  // Wireframe: lines along x and along y; low parts use light characters, high parts dense ones.
+  const lines = 9;
+  const samples = 70;
+  for (let line = 0; line < lines; line += 1) {
+    const share = line / (lines - 1);
+    for (let sample = 0; sample <= samples; sample += 1) {
+      const along = (sample / samples) * 2 - 1;
+      [
+        [along * SURFACE_SPAN[0], (share * 2 - 1) * SURFACE_SPAN[1]],
+        [(share * 2 - 1) * SURFACE_SPAN[0], along * SURFACE_SPAN[1]],
+      ].forEach(([x, y]) => {
+        const z = surfaceHeight(x, y);
+        const level = clamp((z + 0.4) / 2.6, 0, 1);
+        plot(x, y, level < 0.15 ? '.' : level < 0.35 ? '-' : level < 0.6 ? '=' : '#', 0.25 + 0.45 * level);
+      });
     }
-    write(screen, labelWidth + barWidth + 1, y, values[index].toFixed(2), 0.6);
+  }
+
+  // Labels for the saddle and the two minima.
+  SURFACE_POINTS.forEach((point) => {
+    const [column, row] = project(point.x, 0, surfaceHeight(point.x, 0));
+    put(screen, column, row, 'x', 1);
+    write(screen, column + 1, row - 1, point.label, 0.85);
   });
-  write(screen, 0, 1 + features.length * 2, 'feature importance', 0.5);
+
+  // The optimizer: gradient descent with momentum from the start point of this run.
+  const run = Math.floor(seconds / SURFACE_RUN_SECONDS);
+  const steps = Math.floor((seconds % SURFACE_RUN_SECONDS) * 8);
+  let position = SURFACE_STARTS[run % SURFACE_STARTS.length];
+  let velocity = [0, 0];
+  const path = [position];
+  for (let step = 0; step < steps; step += 1) {
+    const slope = surfaceGradient(position[0], position[1]);
+    velocity = [0.85 * velocity[0] - 0.05 * slope[0], 0.85 * velocity[1] - 0.05 * slope[1]];
+    position = [position[0] + velocity[0], position[1] + velocity[1]];
+    path.push(position);
+  }
+  path.forEach(([x, y]) => {
+    const [column, row] = project(x, y, surfaceHeight(x, y));
+    put(screen, column, row, 'o', 0.6);
+  });
+  const [ballColumn, ballRow] = project(position[0], position[1], surfaceHeight(position[0], position[1]));
+  put(screen, ballColumn, ballRow, '@', 1);
+
+  const slope = surfaceGradient(position[0], position[1]);
+  write(screen, 0, screen.rows - 2, `z ${surfaceHeight(position[0], position[1]).toFixed(3)}  |grad| ${Math.hypot(...slope).toFixed(3)}`, 0.65);
+  write(screen, 0, screen.rows - 1, 'loss surface z = f(x, y)', 0.5);
 }
 
 /** Points of three languages that spread out and gather into clusters again. */
@@ -278,7 +355,7 @@ function drawHessian(screen, seconds) {
 const DRAWERS = {
   gradient: drawGradient,
   arcs: drawArcs,
-  importance: drawImportance,
+  surface: drawSurface,
   embedding: drawEmbedding,
   hessian: drawHessian,
 };
