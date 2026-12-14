@@ -2,7 +2,7 @@
  * Small machine learning visuals made of ASCII characters, for the empty side of each CV section.
  * Each visual is a grid of characters redrawn about 12 times per second, only while it is on screen.
  * Kinds, one per section so no two look alike:
- * gradient (descent with momentum over a loss contour map), arcs (attention between words),
+ * gradient (3D loss surface with floor contours, gradient descent and its update rule), arcs (attention between words),
  * surface (a turning 3D loss surface with a saddle and two minima), embedding (points of three languages)
  * and hessian (curvature matrix).
  */
@@ -17,8 +17,14 @@ const FRAME_MS = 80;
 /** Gradient descent: one run lasts DESCENT_SECONDS, then a new run starts from another point. */
 const DESCENT_SECONDS = 7;
 const DESCENT_STEPS_PER_SECOND = 7;
-const LEARNING_RATE = 0.06;
-const MOMENTUM = 0.8;
+/** Learning rate of each run, in turn; a large rate makes the path overshoot and zigzag. */
+const DESCENT_RATES = [0.08, 0.15, 0.3];
+const DESCENT_STARTS = [[-1.7, -1.5], [1.7, 1.5], [-0.3, 1.8], [1.6, -1.7]];
+const DESCENT_SPAN = 2;
+/** Height of the floor with the contour lines, under the surface. */
+const DESCENT_FLOOR = -1.5;
+/** The surface is drawn flatter than the loss, so it and the floor fit the box. */
+const DESCENT_Z_SCALE = 0.7;
 /** Parameters shown in the Hessian matrix. */
 const HESSIAN_SIZE = 7;
 
@@ -71,65 +77,123 @@ function write(screen, x, y, text, tone) {
   [...text].forEach((char, index) => put(screen, x + index, y, char, tone));
 }
 
-/** Loss surface: a tilted valley with small bumps, lowest near the middle. */
-function loss(x, y) {
-  const u = x * 0.8 + y * 0.6;
-  const v = -x * 0.6 + y * 0.8;
-  return 0.6 * u * u + 2.2 * v * v + 0.35 * Math.sin(3 * x) * Math.cos(2.5 * y) + 0.4;
+/** Non-convex loss for the descent visual: a bump in the middle, two basins and a bowl around them. */
+function descentLoss(x, y) {
+  return 0.22 * (x * x + y * y)
+    + 0.9 * Math.exp(-(x * x + y * y) / 0.35)
+    - 1.1 * Math.exp(-((x - 1) ** 2 + (y + 0.7) ** 2) / 0.4)
+    - 0.75 * Math.exp(-((x + 1) ** 2 + (y - 0.8) ** 2) / 0.35);
 }
 
-function lossGradient(x, y) {
+function descentGradient(x, y) {
   const step = 0.001;
   return [
-    (loss(x + step, y) - loss(x - step, y)) / (2 * step),
-    (loss(x, y + step) - loss(x, y - step)) / (2 * step),
+    (descentLoss(x + step, y) - descentLoss(x - step, y)) / (2 * step),
+    (descentLoss(x, y + step) - descentLoss(x, y - step)) / (2 * step),
   ];
 }
 
-/** Gradient descent with momentum: contour lines of the loss, the path so far and the current point. */
+/** Camera for the small 3D visuals: turn by yaw, tilt by pitch. Returns column, row and closeness. */
+function createCamera(screen, yaw, pitch, span, centerRow) {
+  const scaleX = (screen.columns - 2) / (2 * span);
+  const scaleY = (scaleX * CELL_WIDTH) / ROW_HEIGHT;
+  const center = [screen.columns / 2, centerRow];
+  return (x, y, z) => {
+    const turnedX = x * Math.cos(yaw) - y * Math.sin(yaw);
+    const turnedY = x * Math.sin(yaw) + y * Math.cos(yaw);
+    const up = z * Math.cos(pitch) + turnedY * Math.sin(pitch);
+    const near = -turnedY * Math.cos(pitch) + z * Math.sin(pitch);
+    return [center[0] + turnedX * scaleX, center[1] - up * scaleY, near];
+  };
+}
+
+const createDepth = (screen) => Array.from({ length: screen.rows }, () => Array(screen.columns).fill(-Infinity));
+
+/** Put a character only where nothing closer to the camera is drawn yet. */
+function plotNearest(screen, depth, [column, row, near], char, tone) {
+  const cellColumn = Math.round(column);
+  const cellRow = Math.round(row);
+  if (cellRow < 0 || cellRow >= screen.rows || cellColumn < 0 || cellColumn >= screen.columns) return;
+  if (near <= depth[cellRow][cellColumn]) return;
+  depth[cellRow][cellColumn] = near;
+  put(screen, cellColumn, cellRow, char, tone);
+}
+
+const formatPair = ([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`;
+/** Arrow character for a direction on screen; rows are taller than columns. */
+const arrowChar = (dx, dy) => {
+  if (Math.abs(dx) * CELL_WIDTH > Math.abs(dy) * ROW_HEIGHT) return dx > 0 ? '>' : '<';
+  return dy > 0 ? 'v' : '^';
+};
+
+/**
+ * Gradient descent on a 3D loss surface: contour lines on the floor, a wireframe surface above,
+ * the path with an arrow at its head, and the update rule with the numbers of the current step.
+ */
 function drawGradient(screen, seconds) {
-  const width = screen.columns;
-  const height = screen.rows - 2;
-  // One row is taller than one column, so the y span follows the screen shape and the contours stay round.
-  const spanX = 1.6;
-  const spanY = (spanX * (height * ROW_HEIGHT)) / (width * CELL_WIDTH);
-  const toColumn = (x) => ((x / spanX + 1) / 2) * (width - 1);
-  const toRow = (y) => ((y / spanY + 1) / 2) * (height - 1);
+  const textRows = 4;
+  const camera = createCamera(screen, 0.65 + 0.2 * Math.sin(seconds * 0.15), 0.35, 3.2, textRows + (screen.rows - textRows - 2) / 2);
+  const depth = createDepth(screen);
+  const surfacePoint = (x, y) => camera(x, y, descentLoss(x, y) * DESCENT_Z_SCALE);
 
-  for (let row = 0; row < height; row += 1) {
-    for (let column = 0; column < width; column += 1) {
-      const value = loss(((column / (width - 1)) * 2 - 1) * spanX, ((row / (height - 1)) * 2 - 1) * spanY);
-      const level = value * 5;
-      if (level - Math.floor(level) < 0.14) put(screen, column, row, value < 0.8 ? '-' : '.', 0.18 + 0.3 * clamp(1 - value / 4, 0, 1));
+  // Contour lines on the floor.
+  const grid = 24;
+  for (let row = 0; row <= grid * 2; row += 1) {
+    for (let column = 0; column <= grid * 2; column += 1) {
+      const x = (column / grid - 1) * DESCENT_SPAN;
+      const y = (row / grid - 1) * DESCENT_SPAN;
+      const level = (descentLoss(x, y) + 1) * 4;
+      if (level - Math.floor(level) < 0.16) plotNearest(screen, depth, camera(x, y, DESCENT_FLOOR), '.', 0.3);
     }
   }
 
+  // Wireframe surface: low parts light characters, high parts dense ones.
+  const lines = 11;
+  const samples = 80;
+  for (let line = 0; line < lines; line += 1) {
+    const share = (line / (lines - 1)) * 2 - 1;
+    for (let sample = 0; sample <= samples; sample += 1) {
+      const along = (sample / samples) * 2 - 1;
+      [[along * DESCENT_SPAN, share * DESCENT_SPAN], [share * DESCENT_SPAN, along * DESCENT_SPAN]].forEach(([x, y]) => {
+        const level = clamp((descentLoss(x, y) + 0.8) / 2.6, 0, 1);
+        plotNearest(screen, depth, surfacePoint(x, y), level < 0.2 ? '.' : level < 0.4 ? '-' : level < 0.65 ? '=' : '#', 0.3 + 0.4 * level);
+      });
+    }
+  }
+
+  // Plain gradient descent, the same rule as the formula: theta(t+1) = theta(t) - eta * grad F(theta(t)).
   const run = Math.floor(seconds / DESCENT_SECONDS);
+  const rate = DESCENT_RATES[run % DESCENT_RATES.length];
   const steps = Math.floor((seconds % DESCENT_SECONDS) * DESCENT_STEPS_PER_SECOND);
-  const angle = noise(run + 1) * Math.PI * 2;
-  let position = [Math.cos(angle) * spanX * 0.85, Math.sin(angle) * spanY * 0.85];
-  let velocity = [0, 0];
-  const path = [position];
+  let theta = DESCENT_STARTS[run % DESCENT_STARTS.length];
+  let previous = theta;
+  const path = [theta];
   for (let step = 0; step < steps; step += 1) {
-    const slope = lossGradient(position[0], position[1]);
-    velocity = [MOMENTUM * velocity[0] - LEARNING_RATE * slope[0], MOMENTUM * velocity[1] - LEARNING_RATE * slope[1]];
-    position = [position[0] + velocity[0], position[1] + velocity[1]];
-    path.push(position);
+    const slope = descentGradient(theta[0], theta[1]);
+    previous = theta;
+    theta = [clamp(theta[0] - rate * slope[0], -DESCENT_SPAN, DESCENT_SPAN), clamp(theta[1] - rate * slope[1], -DESCENT_SPAN, DESCENT_SPAN)];
+    path.push(theta);
   }
 
-  // Line between the steps, then the steps, then the current point on top.
-  for (let index = 1; index < path.length; index += 1) {
-    const [from, to] = [path[index - 1], path[index]];
-    const samples = Math.ceil(Math.hypot(toColumn(to[0]) - toColumn(from[0]), toRow(to[1]) - toRow(from[1])) * 2);
-    for (let sample = 1; sample < samples; sample += 1) {
-      const share = sample / samples;
-      put(screen, toColumn(from[0] + (to[0] - from[0]) * share), toRow(from[1] + (to[1] - from[1]) * share), '+', 0.45);
-    }
-  }
-  path.forEach(([x, y]) => put(screen, toColumn(x), toRow(y), '*', 0.75));
-  put(screen, toColumn(position[0]), toRow(position[1]), '@', 1);
+  // Shadow of the path on the floor, the path on the surface, then the arrow at its head.
+  path.forEach(([x, y]) => {
+    const [column, row] = camera(x, y, DESCENT_FLOOR);
+    put(screen, column, row, '+', 0.55);
+  });
+  path.forEach(([x, y]) => {
+    const [column, row] = surfacePoint(x, y);
+    put(screen, column, row, 'o', 0.75);
+  });
+  const [headColumn, headRow] = surfacePoint(theta[0], theta[1]);
+  const [backColumn, backRow] = surfacePoint(previous[0], previous[1]);
+  put(screen, headColumn, headRow, steps > 0 ? arrowChar(headColumn - backColumn, headRow - backRow) : '@', 1);
 
-  write(screen, 0, screen.rows - 2, `loss ${loss(position[0], position[1]).toFixed(3)}  step ${steps}  lr ${LEARNING_RATE}`, 0.65);
+  // The update rule and the numbers of the current step.
+  const slope = descentGradient(previous[0], previous[1]);
+  write(screen, 0, 0, 'θ(t+1) = θ(t) - η∇F(θ(t))', 1);
+  write(screen, 0, 1, `θ(t)   ${formatPair(previous)}`, 0.7);
+  write(screen, 0, 2, `∇F     ${formatPair(slope)}`, 0.7);
+  write(screen, 0, 3, `η ${rate.toFixed(2)}  t ${steps}  F ${descentLoss(theta[0], theta[1]).toFixed(3)}`, 0.7);
   write(screen, 0, screen.rows - 1, 'gradient descent', 0.5);
 }
 
@@ -273,31 +337,49 @@ function drawSurface(screen, seconds) {
   write(screen, 0, screen.rows - 1, 'loss surface z = f(x, y)', 0.5);
 }
 
-/** Points of three languages that spread out and gather into clusters again. */
+/** 3D cluster centers of the three languages in the embedding visual. */
+const EMBEDDING_CLUSTERS = [
+  { label: 'ID', char: 'i', center: [-0.6, -0.5, 0.4] },
+  { label: 'EN', char: 'e', center: [0.65, -0.3, -0.35] },
+  { label: 'DE', char: 'd', center: [0.05, 0.7, 0.3] },
+];
+const EMBEDDING_POINTS = 12;
+
+/** A turning 3D embedding space with x, y and z axes; points of three languages spread out and gather again. */
 function drawEmbedding(screen, seconds) {
-  const clusters = [
-    { label: 'ID', char: 'i', center: [0.25, 0.35] },
-    { label: 'EN', char: 'e', center: [0.72, 0.3] },
-    { label: 'DE', char: 'd', center: [0.5, 0.72] },
-  ];
+  const camera = createCamera(screen, seconds * 0.3, 0.45, 1.9, (screen.rows - 1) * 0.52);
+  const depth = createDepth(screen);
   const gather = smoothstep(0.5 + 0.8 * Math.sin(seconds * 0.45));
-  const width = screen.columns - 1;
-  const height = screen.rows - 2;
-  clusters.forEach((cluster, clusterIndex) => {
-    for (let point = 0; point < 10; point += 1) {
-      const id = clusterIndex * 10 + point;
-      const scatter = [0.05 + noise(id) * 0.9, 0.1 + noise(id + 50) * 0.8];
-      const angle = noise(id + 90) * Math.PI * 2;
-      const radius = 0.04 + noise(id + 130) * 0.08;
-      const near = [cluster.center[0] + Math.cos(angle) * radius, cluster.center[1] + Math.sin(angle) * radius * 1.3];
-      const drift = 0.01 * Math.sin(seconds + id);
-      const x = scatter[0] + (near[0] - scatter[0]) * gather + drift;
-      const y = scatter[1] + (near[1] - scatter[1]) * gather - drift;
-      put(screen, x * width, y * height, cluster.char, 0.5 + 0.5 * gather);
+
+  // Points first, so they cover the axes where both meet; closer points are brighter.
+  EMBEDDING_CLUSTERS.forEach((cluster, clusterIndex) => {
+    for (let point = 0; point < EMBEDDING_POINTS; point += 1) {
+      const id = clusterIndex * EMBEDDING_POINTS + point;
+      const scatter = [0, 1, 2].map((axis) => noise(id + axis * 50) * 2 - 1);
+      const offset = [0, 1, 2].map((axis) => (noise(id + 200 + axis * 31) * 2 - 1) * 0.22);
+      const position = [0, 1, 2].map((axis) => scatter[axis] + (cluster.center[axis] + offset[axis] - scatter[axis]) * gather);
+      const projected = camera(...position);
+      plotNearest(screen, depth, projected, cluster.char, clamp(0.45 + 0.35 * gather + 0.2 * projected[2], 0.2, 1));
     }
-    if (gather > 0.6) write(screen, cluster.center[0] * width - 0.5, cluster.center[1] * height - 2, cluster.label, gather);
   });
-  write(screen, 0, screen.rows - 1, 'embedding space', 0.5);
+
+  // Axes through the origin, dim, with a bright letter at the positive end.
+  [[[1, 0, 0], 'x'], [[0, 1, 0], 'y'], [[0, 0, 1], 'z']].forEach(([direction, label]) => {
+    for (let sample = 0; sample <= 40; sample += 1) {
+      const share = (sample / 40) * 2.4 - 1.2;
+      plotNearest(screen, depth, camera(direction[0] * share, direction[1] * share, direction[2] * share), '.', 0.3);
+    }
+    const [column, row] = camera(direction[0] * 1.35, direction[1] * 1.35, direction[2] * 1.35);
+    put(screen, column, row, label, 0.95);
+  });
+
+  if (gather > 0.6) {
+    EMBEDDING_CLUSTERS.forEach((cluster) => {
+      const [column, row] = camera(...cluster.center);
+      write(screen, column - 0.5, row - 2, cluster.label, gather);
+    });
+  }
+  write(screen, 0, screen.rows - 1, 'embedding space (x, y, z)', 0.5);
 }
 
 /** Largest eigenvalue of a symmetric matrix by power iteration. */
