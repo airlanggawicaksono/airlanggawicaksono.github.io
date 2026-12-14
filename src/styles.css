@@ -146,6 +146,11 @@ main,
   left: var(--gutter);
 }
 
+.hero-corner-right {
+  right: var(--gutter);
+  text-align: right;
+}
+
 @media (max-width: 760px) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto;
