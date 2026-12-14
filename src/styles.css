@@ -305,9 +305,27 @@ html {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  /* Contact links stay visible on phones: brand and sections on the first row, contact on the second. */
+  /* Phones: one header row with the brand on the left, contact in the middle and the sections on the right. */
   .topbar {
-    row-gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    font-size: 14px;
+  }
+
+  .brand {
+    font-size: 10px;
+  }
+
+  .topbar-col:nth-child(3) {
+    order: 2;
+    align-items: center;
+    text-align: center;
+  }
+
+  .topbar nav {
+    order: 3;
+    align-items: flex-end;
+    text-align: right;
   }
 
   .topbar-right {
