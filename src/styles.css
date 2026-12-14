@@ -230,6 +230,72 @@ main,
   text-align: right;
 }
 
+/* Research, updates and writings: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
+.research,
+.journal {
+  position: relative;
+  min-height: 100vh;
+  padding: 120px var(--gutter) 180px;
+}
+
+.section-title {
+  margin: 0 0 40px;
+  font-family: var(--display);
+  font-size: clamp(14px, 1.4vw, 20px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.research-list {
+  display: grid;
+  gap: clamp(14px, 2vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--display);
+  font-size: clamp(16px, 2.4vw, 36px);
+  line-height: 1.3;
+}
+
+.journal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+  align-content: start;
+}
+
+.entry-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+/* One entry: a muted date on the left, the title on the right. */
+.entry {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.entry time,
+.entry-empty {
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .journal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 760px) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto;
