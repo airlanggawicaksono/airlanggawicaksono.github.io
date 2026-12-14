@@ -144,7 +144,7 @@ main,
 
 /* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(60vw, 720px);
+  width: min(40vw, 460px);
   height: auto;
   overflow: visible;
   color: var(--fg);

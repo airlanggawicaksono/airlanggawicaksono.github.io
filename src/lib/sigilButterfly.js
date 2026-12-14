@@ -53,6 +53,23 @@ const CENTER_STROKES = [
   { curve: [[0, -80], [0, -20], [0, 80], [0, 200]], width: 8 },
   { curve: [[-34, -30], [-10, -30], [10, -30], [34, -30]], width: 3 },
   { curve: [[-18, 60], [-6, 60], [6, 60], [18, 60]], width: 2 },
+  { curve: [[-26, 10], [-8, 10], [8, 10], [26, 10]], width: 2 },
+  { curve: [[-22, 110], [-7, 110], [7, 110], [22, 110]], width: 2 },
+  { curve: [[-14, 150], [-5, 150], [5, 150], [14, 150]], width: 1.6 },
+];
+
+/** Broken rings, like eye spots on a wing. start: angle where the ring begins; sweep: share of a full circle. */
+const WING_RINGS = [
+  { center: [140, -118], radius: 26, width: 3, start: -1.2, sweep: 0.82 },
+  { center: [140, -118], radius: 13, width: 2.4, start: 1.8, sweep: 0.7 },
+  { center: [112, 118], radius: 22, width: 2.6, start: 0.4, sweep: 0.8 },
+  { center: [112, 118], radius: 10, width: 2, start: 3.4, sweep: 0.7 },
+];
+
+/** Curls that wind inward near a wing edge. turns: number of full turns; the radius shrinks to 15%. */
+const WING_CURLS = [
+  { center: [224, -200], radius: 30, turns: 1.4, start: -2.4, width: 3 },
+  { center: [176, 196], radius: 20, turns: 1.2, start: 0.6, width: 2.4 },
 ];
 
 function cubicPoint([p0, p1, p2, p3], t) {
@@ -182,6 +199,30 @@ function mirrorWeb(web) {
   return { root: mirror(web.root), tips: web.tips.map(mirror), hatchesBetween: web.hatchesBetween };
 }
 
+/** Points of a ring that leaves a gap, so it ends in two needle points. */
+function ringPoints({ center, radius, start, sweep }) {
+  const points = [];
+  for (let index = 0; index <= SAMPLES; index += 1) {
+    const angle = start + (Math.PI * 2 * sweep * index) / SAMPLES;
+    points.push([center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius]);
+  }
+  return points;
+}
+
+/** Points of a spiral that winds inward from its outer radius. */
+function curlPoints({ center, radius, turns, start }) {
+  const points = [];
+  for (let index = 0; index <= SAMPLES; index += 1) {
+    const share = index / SAMPLES;
+    const angle = start + Math.PI * 2 * turns * share;
+    const currentRadius = radius * (1 - 0.85 * share);
+    points.push([center[0] + Math.cos(angle) * currentRadius, center[1] + Math.sin(angle) * currentRadius]);
+  }
+  return points;
+}
+
+const mirrorPoints = (points) => points.map(([x, y]) => [-x, y]);
+
 /** SVG viewBox of the butterfly: left, top, width, height. */
 export const BUTTERFLY_VIEWBOX = [-320, -290, 640, 600];
 
@@ -217,6 +258,14 @@ export function buildSigilButterflyPath() {
   });
   WING_WEBS.forEach((web) => {
     shapes.push(...webShapes(web), ...webShapes(mirrorWeb(web)));
+  });
+  WING_RINGS.forEach((ring) => {
+    const points = ringPoints(ring);
+    shapes.push(taperedShape(points, ring.width, PROFILES.needle), taperedShape(mirrorPoints(points), ring.width, PROFILES.needle));
+  });
+  WING_CURLS.forEach((curl) => {
+    const points = curlPoints(curl);
+    shapes.push(taperedShape(points, curl.width, PROFILES.swell), taperedShape(mirrorPoints(points), curl.width, PROFILES.swell));
   });
   CENTER_STROKES.forEach((stroke) => {
     shapes.push(taperedShape(sampleCurve(stroke.curve), stroke.width, PROFILES.needle));
