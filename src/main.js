@@ -20,8 +20,9 @@ const HERO_FONT = '400 200px "Press Start 2P"';
 const HERO_LETTER_SPACING = '0px';
 
 /** Second text: normal smooth text that breaks into scattered ASCII glyphs under the brush. */
-const ABOUT_LINES = ["I'm like a fckn concept,."];
-const ABOUT_LINE_HEIGHT = 120;
+const ABOUT_LINES = ["I'm Like", 'A Concept.'];
+/** Press Start 2P capitals are about 84px tall at 96px, so 88px leaves a small gap between the rows, like the hero. */
+const ABOUT_LINE_HEIGHT = 88;
 const ABOUT_FONT = '400 96px "Press Start 2P"';
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */

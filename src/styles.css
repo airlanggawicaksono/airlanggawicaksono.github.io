@@ -140,7 +140,8 @@ main,
 }
 
 .about-type {
-  width: min(78vw, 1180px);
+  /* The longest line has 10 characters, so this width keeps the letters as big as the one-line text before. */
+  width: min(32vw, 480px);
   margin: 0;
 }
 
