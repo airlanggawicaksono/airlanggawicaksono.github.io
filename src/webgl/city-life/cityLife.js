@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { CanvasTexture, DataTexture, LinearFilter, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector4 } from 'three';
 import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
@@ -68,10 +68,17 @@ function createMaskTexture(image, filter) {
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
  *           hero: { element: HTMLElement, mask: ImageData },
  *           about: { element: HTMLElement, mask: ImageData },
- *           butterfly: { element: Element, mask: ImageData }, pixelRatio: number }} options
+ *           butterfly: { element: Element, mask: ImageData },
+ *           evolution: { element: HTMLElement, canvas: HTMLCanvasElement }, pixelRatio: number }} options
  * The about text is drawn as normal smooth text; under wet paint it breaks into scattered glyphs.
  */
-export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, pixelRatio }) {
+export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, evolution, pixelRatio }) {
+  // The evolution canvas changes every frame; rows stay top first, like the other masks.
+  const evolutionMask = new CanvasTexture(evolution.canvas);
+  evolutionMask.flipY = false;
+  evolutionMask.generateMipmaps = false;
+  evolutionMask.minFilter = LinearFilter;
+  evolutionMask.magFilter = LinearFilter;
   const heroMask = createMaskTexture(hero.mask, NearestFilter);
   const aboutMask = createMaskTexture(about.mask, LinearFilter);
   const butterflyMask = createMaskTexture(butterfly.mask, LinearFilter);
@@ -96,6 +103,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
       uButterflyMask: { value: butterflyMask },
       uAboutMask: { value: aboutMask },
       uAboutRect: { value: new Vector4(0, 0, 1, 1) },
+      uEvolutionMask: { value: evolutionMask },
+      uEvolutionRect: { value: new Vector4(0, 0, 1, 1) },
       uButterflyRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
       uTime: { value: 0 },
@@ -342,6 +351,10 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
     uniforms.uButterflyRect.value.set(butterflyRect.left, butterflyRect.top, butterflyRect.width, butterflyRect.height);
     const aboutRect = about.element.getBoundingClientRect();
     uniforms.uAboutRect.value.set(aboutRect.left, aboutRect.top, aboutRect.width, aboutRect.height);
+    const evolutionRect = evolution.element.getBoundingClientRect();
+    uniforms.uEvolutionRect.value.set(evolutionRect.left, evolutionRect.top, evolutionRect.width, evolutionRect.height);
+    // Upload the new frame only while the animation is on screen.
+    if (evolutionRect.bottom > 0 && evolutionRect.top < viewport.height) evolutionMask.needsUpdate = true;
 
     if (reducedMotion) return;
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);

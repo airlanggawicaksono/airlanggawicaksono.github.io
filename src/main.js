@@ -45,8 +45,9 @@ async function main() {
   butterflyElement.innerHTML = butterflySvg;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Plain text animation, so it also runs without WebGL.
-  startEvolution(document.querySelector('#evolution-art'), document.querySelector('#evolution-caption'), reducedMotion);
+  // The canvas animates with or without WebGL; with WebGL the grid draws it with glyphs.
+  const evolutionElement = document.querySelector('#evolution-stage');
+  const evolutionCanvas = startEvolution(evolutionElement, reducedMotion);
 
   let stage;
   try {
@@ -77,6 +78,7 @@ async function main() {
     hero: { element: heroElement, mask: heroMask },
     about: { element: aboutElement, mask: aboutMask },
     butterfly: { element: butterflyElement, mask: butterflyMask },
+    evolution: { element: evolutionElement, canvas: evolutionCanvas },
     pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);

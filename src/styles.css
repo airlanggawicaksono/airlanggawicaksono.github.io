@@ -302,19 +302,21 @@ html {
   padding: 40px var(--gutter) 200px;
 }
 
-.evolution-art {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: clamp(10px, 1.6vw, 22px);
-  line-height: 1;
-  white-space: pre;
-  overflow: hidden;
+/* Same ratio as the evolution canvas (640 x 240). */
+.evolution-stage {
+  width: min(92vw, 900px);
+  aspect-ratio: 640 / 240;
 }
 
-.evolution-caption {
-  min-height: 1.2em;
-  margin: 8px 0 0;
-  color: var(--muted);
+.evolution-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* With WebGL the grid draws the figure with glyphs; the canvas only feeds it. */
+.has-webgl .evolution-stage canvas {
+  visibility: hidden;
 }
 
 /* CV sections: VT323 body text stays readable at length; titles reuse .section-title. */

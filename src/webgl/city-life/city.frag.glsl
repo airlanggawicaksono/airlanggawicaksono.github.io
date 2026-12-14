@@ -12,6 +12,8 @@ uniform sampler2D uButterflyMask; // butterfly coverage in alpha (smooth edges),
 uniform vec4 uButterflyRect;  // butterfly element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), rows from the top
 uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uEvolutionMask; // evolution animation frame, coverage in alpha, rows from the top
+uniform vec4 uEvolutionRect;  // evolution element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
 
@@ -61,6 +63,13 @@ float aboutCoverage(vec2 viewportPoint) {
   vec2 aboutUv = (viewportPoint - uAboutRect.xy) / uAboutRect.zw;
   vec2 inAbout = step(vec2(0.0), aboutUv) * step(aboutUv, vec2(1.0));
   return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
+}
+
+// Evolution animation coverage 0..1 at a viewport point.
+float evolutionCoverage(vec2 viewportPoint) {
+  vec2 evolutionUv = (viewportPoint - uEvolutionRect.xy) / uEvolutionRect.zw;
+  vec2 inEvolution = step(vec2(0.0), evolutionUv) * step(evolutionUv, vec2(1.0));
+  return inEvolution.x * inEvolution.y * texture2D(uEvolutionMask, evolutionUv).a;
 }
 
 // Butterfly coverage 0..1 at a viewport point.
@@ -117,7 +126,9 @@ void main() {
   vec2 center = (sourceCell + 0.5) * uCellSize - vec2(0.0, uScroll);
   // The butterfly uses the same changing glyphs as the hero text, so both are drawn by the same branch.
   float isButterfly = step(0.15, butterflyInBox(center));
-  float isText = max(heroAt(center), isButterfly) * step(seed, uIntro);
+  // The evolution figure also uses the hero glyphs, so it walks as changing ASCII characters.
+  float isEvolution = step(0.4, evolutionCoverage(center));
+  float isText = max(max(heroAt(center), isButterfly), isEvolution) * step(seed, uIntro);
 
   // About text breaks into glyphs where the paint is wet or the push is strong; each glyph jumps a random distance.
   float dissolve = smoothstep(ABOUT_DISSOLVE_START, ABOUT_DISSOLVE_FULL, max(wetAt(cell), stir));
