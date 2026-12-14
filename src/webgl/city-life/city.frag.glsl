@@ -22,7 +22,7 @@ const float HERO_CALM_RATE = 6.0;
 const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
-const vec2 LIFE_TONE = vec2(0.25, 0.55); // Game of Life glyphs: gray
+const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to white
 const float RIPPLE_SPEED = 160.0;      // CSS px per second
 const float RIPPLE_LIFETIME = 0.9;     // seconds
 const float RIPPLE_WIDTH = 14.0;       // CSS px, ring thickness
@@ -34,7 +34,7 @@ const float PI = 3.14159265;
 const int DRIP_MAX_CELLS = 20;
 const float DRIP_COLUMN_SHARE = 0.35;  // share of columns that drip
 const float DRIP_CYCLE = 4.0;          // seconds for one drip to grow, before the speed factor per column
-const vec2 DRIP_TONE = vec2(0.55, 0.95);
+const vec2 DRIP_TONE = vec2(0.75, 1.0);
 
 // How far glyphs move at a page point: xy = outward move in CSS px, z = strength 0..1.
 // Rings from pointer moves push glyphs outward; near the pointer, glyphs move away from it.

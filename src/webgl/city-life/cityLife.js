@@ -17,6 +17,8 @@ const START_DENSITY = 0.05;
 const SPAWN_MIN_SECONDS = 1.2;
 const SPAWN_MAX_SECONDS = 3.0;
 const SOUP = { width: 10, height: 8, density: 0.3 };
+/** Share of spawns that are a block of random cells; the rest are single moving patterns. */
+const SOUP_SHARE = 0.5;
 /** Share of the brightness a dead cell keeps per step. */
 const TRAIL_FADE = 0.5;
 const PATTERN_LIST = Object.values(PATTERNS);
@@ -26,10 +28,12 @@ const INTRO_SECONDS = 1.2;
 const RIPPLE_COUNT = 10;
 /** A new ring starts when the pointer has moved this many CSS pixels since the last ring. */
 const RIPPLE_STEP = 28;
-/** Glyphs stay pushed away while the pointer moved within this many seconds. */
-const POINTER_HOLD_SECONDS = 0.6;
-/** How fast the push away from the pointer grows and fades, per second. */
-const POINTER_EASE = 8;
+/** Glyphs stay pushed away while the pointer moved within this many seconds, then they start to return. */
+const POINTER_HOLD_SECONDS = 1.2;
+/** How fast the push away from the pointer grows, per second. */
+const POINTER_EASE_IN = 8;
+/** How fast glyphs return to their boxes, per second (about 2 seconds to return). */
+const POINTER_EASE_OUT = 1.5;
 
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
@@ -145,7 +149,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     const { life } = state;
     const left = Math.floor(Math.random() * life.columns);
     const top = Math.floor(Math.random() * life.rows);
-    if (Math.random() < 0.5) {
+    if (Math.random() < SOUP_SHARE) {
       state.life = placeRandomSoup(life, left, top, SOUP.width, SOUP.height, SOUP.density, Math.random);
     } else {
       const pattern = PATTERN_LIST[Math.floor(Math.random() * PATTERN_LIST.length)];
@@ -188,7 +192,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
 
     const isPointerActive = performance.now() / 1000 - lastPointerSeconds < POINTER_HOLD_SECONDS;
-    pointer.z += ((isPointerActive ? 1 : 0) - pointer.z) * Math.min(1, delta * POINTER_EASE);
+    const ease = isPointerActive ? POINTER_EASE_IN : POINTER_EASE_OUT;
+    pointer.z += ((isPointerActive ? 1 : 0) - pointer.z) * Math.min(1, delta * ease);
 
     spawnTimer -= delta;
     if (spawnTimer <= 0) {

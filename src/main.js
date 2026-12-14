@@ -1,59 +1,28 @@
 import '@fontsource/press-start-2p';
 import '@fontsource/vt323';
-import '@fontsource/archivo/900-italic.css';
 import './styles.css';
 import { createStage } from './webgl/stage.js';
-import { createPixelReveal } from './webgl/pixel-reveal/pixelReveal.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
-import { createArtTexture } from './lib/artTexture.js';
-import { loadTexture } from './lib/loadTexture.js';
 import { renderTextImage } from './lib/renderTextImage.js';
 import { setupMenu } from './ui/menu.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
  * so every box inside a letter shows a glyph.
- * Font: Archivo 900 italic (SIL Open Font License), bundled from @fontsource/archivo.
+ * Font: Press Start 2P (SIL Open Font License), the same font as the brand name in the header.
  */
 const HERO_LINES = ['SNAFU'];
 const HERO_LINE_HEIGHT = 400;
-const HERO_FONT = 'italic 900 400px "Archivo"';
-/** Negative spacing (-0.04em of 400px) pulls the letters together; the canvas width follows the text. */
-const HERO_LETTER_SPACING = '-16px';
+const HERO_FONT = '400 400px "Press Start 2P"';
+/** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
+const HERO_LETTER_SPACING = '0px';
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
 const CANVAS_FONTS = [HERO_FONT, '400 56px "VT323"'];
 
 function loadCanvasFonts() {
   return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
-}
-
-/**
- * Photo from data-image, or the placeholder artwork when the photo cannot load.
- * @param {HTMLElement} element
- * @param {number} index
- */
-async function loadWorkTexture(element, index) {
-  const label = element.dataset.label ?? '';
-  if (!element.dataset.image) return createArtTexture(index, label);
-  try {
-    return await loadTexture(element.dataset.image);
-  } catch (error) {
-    console.warn(`Photo did not load, using the placeholder: ${element.dataset.image}`, error);
-    return createArtTexture(index, label);
-  }
-}
-
-async function setupWork(stage, reducedMotion) {
-  const figures = [...document.querySelectorAll('[data-reveal]')];
-  await Promise.all(
-    figures.map(async (element, index) => {
-      const texture = await loadWorkTexture(element, index);
-      const reveal = createPixelReveal(element, texture, { reducedMotion });
-      stage.add(reveal.mesh, reveal.update);
-    }),
-  );
 }
 
 async function main() {
@@ -70,8 +39,7 @@ async function main() {
     return;
   }
 
-  // Photos start loading now; the glyph atlas and the hero text wait for the fonts.
-  const work = setupWork(stage, reducedMotion);
+  // The glyph atlas and the hero text wait for the fonts.
   await loadCanvasFonts();
 
   const heroElement = document.querySelector('#hero-type');
@@ -85,8 +53,6 @@ async function main() {
     pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);
-
-  await work;
 }
 
 main();
