@@ -1,4 +1,4 @@
-uniform sampler2D uCells;     // per cell: g = life (with fading trail), b = random seed
+uniform sampler2D uCells;     // per cell: r = brush wetness, g = life (with fading trail), b = random seed
 uniform sampler2D uHeroMask;  // hero text coverage in alpha, rows from the top
 uniform vec2 uGrid;           // columns, rows of the cell data
 uniform vec2 uViewport;       // CSS pixels
@@ -9,8 +9,6 @@ uniform float uBufferHeight;  // canvas height in device pixels
 uniform float uScroll;        // page scroll in CSS pixels; the grid moves with the page
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
-uniform vec3 uRipples[RIPPLE_COUNT];  // x, y in page CSS pixels (y down), start time in seconds
-uniform vec3 uPointer;        // x, y in page CSS pixels (y down), z = strength 0..1
 uniform float uTime;
 
 varying vec2 vUv;
@@ -23,53 +21,25 @@ const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
 const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to white
-// Holes along the pointer path: no glyph inside a hole, glyphs around it move away and come back later.
-const float HOLE_RADIUS = 22.0;        // CSS px, radius of one hole
-const float HOLE_OPEN = 0.15;          // seconds for a hole to open
-const float HOLE_HOLD = 1.2;           // seconds a hole stays fully open
-const float HOLE_LIFETIME = 3.2;       // seconds until the glyphs are back in their boxes
-const float HOLE_WOBBLE = 0.15;        // share of the radius the hole edge moves, like a water ripple
-const float HOLE_WOBBLE_SPEED = 18.0;  // radians per second of the edge movement
+// Brush stroke under the pointer: no glyph where the stroke is wet, glyphs at its edge move away.
+const float BRUSH_HIDE = 0.45;         // wetness above this hides the glyph
+const float BRUSH_EDGE_NOISE = 0.35;   // random change of that limit per box, so the edge is rough
+const float BRUSH_SHIMMER = 0.08;      // the edge moves a little over time, like water
+const float BRUSH_PUSH = 1.6;          // boxes a glyph moves per unit of wetness change
+const float BRUSH_MAX_PUSH = 3.0;      // largest move in boxes
 // Leak: in some columns, glyphs drip down from the bottom of the hero letters.
 const int DRIP_MAX_CELLS = 20;
 const float DRIP_COLUMN_SHARE = 0.35;  // share of columns that drip
 const float DRIP_CYCLE = 4.0;          // seconds for one drip to grow, before the speed factor per column
 const vec2 DRIP_TONE = vec2(0.75, 1.0);
 
-// Glyphs flow away from a hole like water. A glyph at distance s from the center moves to
-// distance sqrt(s * s + radius * radius). The area is kept, so glyphs do not pile up in one box,
-// and the glyphs around the hole move a little too. Works backwards: `point` becomes the source point.
-// Returns false when the point is inside the hole, where no glyph is shown.
-bool moveOutOfHole(inout vec2 point, inout float strength, vec2 center, float radius) {
-  if (radius <= 0.0) return true;
-  vec2 offset = point - center;
-  float distanceSquared = dot(offset, offset);
-  float radiusSquared = radius * radius;
-  if (distanceSquared <= radiusSquared) return false;
-  float distanceToCenter = sqrt(distanceSquared);
-  point = center + offset * (sqrt(distanceSquared - radiusSquared) / distanceToCenter);
-  strength = max(strength, 1.0 - smoothstep(radius, radius * 3.0, distanceToCenter));
-  return true;
+vec4 cellData(vec2 cell) {
+  vec2 dataCell = vec2(mod(cell.x, uGrid.x), mod(cell.y, uGrid.y));
+  return texture2D(uCells, (dataCell + 0.5) / uGrid);
 }
 
-// Hole radius over its age: opens fast, stays open, then closes slowly; the edge moves like a ripple.
-float holeRadius(float age) {
-  if (age < 0.0 || age > HOLE_LIFETIME) return 0.0;
-  float open = smoothstep(0.0, HOLE_OPEN, age) * (1.0 - smoothstep(HOLE_HOLD, HOLE_LIFETIME, age));
-  float wobble = 1.0 + HOLE_WOBBLE * sin(age * HOLE_WOBBLE_SPEED) * exp(-age * 3.0);
-  return HOLE_RADIUS * open * wobble;
-}
-
-// Source of the glyph shown at a page point: xy = source point in page CSS px,
-// z = how close the point is to a hole edge 0..1, w = 0 when the point is inside a hole.
-vec4 sourceAt(vec2 point) {
-  float strength = 0.0;
-  if (!moveOutOfHole(point, strength, uPointer.xy, HOLE_RADIUS * uPointer.z)) return vec4(point, 1.0, 0.0);
-  for (int index = 0; index < RIPPLE_COUNT; index++) {
-    vec3 hole = uRipples[index];
-    if (!moveOutOfHole(point, strength, hole.xy, holeRadius(uTime - hole.z))) return vec4(point, 1.0, 0.0);
-  }
-  return vec4(point, strength, 1.0);
+float wetAt(vec2 cell) {
+  return cellData(cell).r;
 }
 
 // Glyph brightness between tone.x and tone.y, changing over time per cell.
@@ -113,17 +83,27 @@ void main() {
   float box = inside.x * inside.y;
   vec3 background = BOX_COLOR * box;
 
-  // Pointer holes: boxes inside a hole stay empty; other boxes show the glyph of the box it came from.
-  vec4 source = sourceAt((cell + 0.5) * uCellSize);
-  if (source.w < 0.5) {
+  // Brush stroke: a wet box shows no glyph. The limit changes per box and over time, so the edge is rough and moves.
+  float wet = wetAt(cell);
+  float edgeNoise = glyphHash(cell.x * 7.13 + cell.y * 3.71) - 0.5;
+  float shimmer = BRUSH_SHIMMER * sin(uTime * 6.0 + cell.x * 0.7 + cell.y * 0.5);
+  if (wet > BRUSH_HIDE + edgeNoise * BRUSH_EDGE_NOISE + shimmer) {
     gl_FragColor = vec4(background, 1.0);
     return;
   }
-  vec3 wave = vec3(0.0, 0.0, source.z);
-  vec2 sourceCell = floor(source.xy / uCellSize);
 
-  vec2 dataCell = vec2(mod(sourceCell.x, uGrid.x), mod(sourceCell.y, uGrid.y));
-  vec4 data = texture2D(uCells, (dataCell + 0.5) / uGrid);
+  // Glyphs move away from the wet side. A box shows the glyph that came from closer to the stroke.
+  vec2 gradient = vec2(
+    wetAt(cell + vec2(1.0, 0.0)) - wetAt(cell - vec2(1.0, 0.0)) + 0.5 * (wetAt(cell + vec2(2.0, 0.0)) - wetAt(cell - vec2(2.0, 0.0))),
+    wetAt(cell + vec2(0.0, 1.0)) - wetAt(cell - vec2(0.0, 1.0)) + 0.5 * (wetAt(cell + vec2(0.0, 2.0)) - wetAt(cell - vec2(0.0, 2.0)))
+  );
+  vec2 move = gradient * BRUSH_PUSH;
+  float moveLength = length(move);
+  if (moveLength > BRUSH_MAX_PUSH) move *= BRUSH_MAX_PUSH / moveLength;
+  vec2 sourceCell = floor(cell + 0.5 + move);
+  float stir = clamp(length(gradient), 0.0, 1.0);
+
+  vec4 data = cellData(sourceCell);
   float life = data.g;
   float seed = data.b;
 
@@ -133,8 +113,8 @@ void main() {
 
   vec3 color = background;
   if (isText > 0.5) {
-    // Hero text: a bright changing glyph; on a ripple ring it changes faster.
-    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, wave.z);
+    // Hero text: a bright changing glyph; at the stroke edge it changes faster.
+    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, stir);
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
   } else if (drip > 0.01) {

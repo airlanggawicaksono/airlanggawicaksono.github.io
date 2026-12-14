@@ -1,4 +1,4 @@
-import { DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
+import { DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, Vector2, Vector4 } from 'three';
 import glyphChunk from '../shared/glyph.glsl?raw';
 import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
@@ -24,23 +24,35 @@ const TRAIL_FADE = 0.5;
 const PATTERN_LIST = Object.values(PATTERNS);
 
 const INTRO_SECONDS = 1.2;
-/** Holes along the pointer path that can be open at the same time; a new hole replaces the oldest one. */
-const RIPPLE_COUNT = 24;
-/** A new hole opens when the pointer has moved this many CSS pixels since the last hole. */
-const RIPPLE_STEP = 24;
-/** Glyphs stay pushed away while the pointer moved within this many seconds, then they start to return. */
-const POINTER_HOLD_SECONDS = 1.2;
-/** How fast the push away from the pointer grows, per second. */
-const POINTER_EASE_IN = 8;
-/** How fast glyphs return to their boxes, per second (about 2 seconds to return). */
-const POINTER_EASE_OUT = 1.5;
+
+/** Brush radius in CSS pixels when the pointer moves slowly. */
+const BRUSH_RADIUS = 26;
+/** Brush radius in CSS pixels when the pointer moves fast. */
+const BRUSH_MIN_RADIUS = 10;
+/** Pointer speed in CSS pixels per second at which the brush is thinnest. */
+const BRUSH_FAST_SPEED = 2500;
+/** Wetness of fresh paint. Values above 1 are shown as 1, so the stroke stays fully open for a while. */
+const BRUSH_WET = 1.8;
+/** Wetness lost per second; fresh paint is dry after about 3 seconds. */
+const BRUSH_DRY_PER_SECOND = 0.6;
+/** A pointer pause longer than this starts a new stroke instead of a line from the old point. */
+const BRUSH_NEW_STROKE_SECONDS = 0.15;
+/** Width of one bristle lane in boxes; lanes give the stroke its streaks. */
+const BRUSH_BRISTLE_CELLS = 0.8;
+
+/** Repeatable noise 0..1 for a number. */
+function noise(value) {
+  const x = Math.sin(value * 127.1) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
- * a hero text pixel (a changing glyph), a live Game of Life cell (a changing glyph) or a town cell.
- * Pointer moves leave small water ripples. The simulation runs on the CPU; the shader draws every box.
+ * a hero text pixel (a changing glyph) or a live Game of Life cell (a changing glyph).
+ * The pointer paints a brush stroke into the grid; glyphs leave the wet stroke and come back when it dries.
+ * The simulation and the brush run on the CPU; the shader draws every box.
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
- *           hero: { element: HTMLElement, mask: ImageData } }} options
+ *           hero: { element: HTMLElement, mask: ImageData }, pixelRatio: number }} options
  */
 export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
   const heroMask = new DataTexture(new Uint8Array(hero.mask.data.buffer), hero.mask.width, hero.mask.height, RGBAFormat);
@@ -48,16 +60,9 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
   heroMask.minFilter = NearestFilter;
   heroMask.needsUpdate = true;
 
-  /** Ring centers in page CSS pixels (y down) and start time in seconds; time -1 = unused. */
-  const ripples = Array.from({ length: RIPPLE_COUNT }, () => new Vector3(0, 0, -1));
-  /** Pointer in page CSS pixels (y down); z = how strongly glyphs move away from it, 0..1. */
-  const pointer = new Vector3(-1e5, -1e5, 0);
-  let lastPointerSeconds = -1e5;
-
   const material = new ShaderMaterial({
     vertexShader,
     fragmentShader: `${glyphChunk}\n${fragmentShader}`,
-    defines: { RIPPLE_COUNT },
     depthTest: false,
     depthWrite: false,
     uniforms: {
@@ -73,8 +78,6 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
       uScroll: { value: 0 },
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
-      uRipples: { value: ripples },
-      uPointer: { value: pointer },
       uTime: { value: 0 },
     },
   });
@@ -82,33 +85,92 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
   mesh.renderOrder = -1;
   mesh.frustumCulled = false;
 
-  let nextRipple = 0;
-  let lastRipple = { x: -1e5, y: -1e5 };
-  /** @param {PointerEvent} event */
-  function addRipple(event) {
-    if (reducedMotion) return;
-    const x = event.clientX;
-    const y = event.clientY + window.scrollY;
-    // Same clock as the frame time the shader receives (requestAnimationFrame time in seconds).
-    const now = performance.now() / 1000;
-    pointer.x = x;
-    pointer.y = y;
-    lastPointerSeconds = now;
-    if (Math.hypot(x - lastRipple.x, y - lastRipple.y) < RIPPLE_STEP) return;
-    lastRipple = { x, y };
-    ripples[nextRipple].set(x, y, now);
-    nextRipple = (nextRipple + 1) % RIPPLE_COUNT;
-  }
-  window.addEventListener('pointermove', addRipple, { passive: true });
-  window.addEventListener('pointerdown', addRipple, { passive: true });
-
   /**
-   * @type {{ width: number, height: number, cellSize: number, data: Uint8Array, texture: DataTexture,
-   *          life: import('../../lib/gameOfLife.js').LifeGrid, trail: Float32Array } | null}
+   * @type {{ width: number, height: number, cellSize: number, columns: number, rows: number, data: Uint8Array,
+   *          texture: DataTexture, life: import('../../lib/gameOfLife.js').LifeGrid, trail: Float32Array,
+   *          brush: Float32Array, hasWetPaint: boolean } | null}
    */
   let state = null;
   let stepTimer = 0;
   let spawnTimer = 0;
+
+  /** Last pointer sample of the current stroke, in page CSS pixels (y down). */
+  let lastSample = null;
+  let brushRadius = BRUSH_RADIUS;
+  let strokeSeed = 0;
+
+  /**
+   * Paint one round brush mark. Bristle lanes across the stroke direction and random speckles make the edge rough.
+   * @param {number} x page CSS px
+   * @param {number} y page CSS px
+   * @param {number} radius CSS px
+   * @param {number} directionX unit vector of the stroke
+   * @param {number} directionY
+   */
+  function stamp(x, y, radius, directionX, directionY) {
+    const { brush, columns, rows, cellSize } = state;
+    const firstColumn = Math.max(0, Math.floor((x - radius) / cellSize));
+    const lastColumn = Math.min(columns - 1, Math.floor((x + radius) / cellSize));
+    const firstRow = Math.floor((y - radius) / cellSize);
+    const lastRow = Math.floor((y + radius) / cellSize);
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      const dataRow = ((row % rows) + rows) % rows;
+      for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const offsetX = (column + 0.5) * cellSize - x;
+        const offsetY = (row + 0.5) * cellSize - y;
+        const distance = Math.hypot(offsetX, offsetY);
+        if (distance > radius) continue;
+        const across = offsetX * -directionY + offsetY * directionX;
+        const bristle = 0.55 + 0.45 * noise(Math.floor((across + radius) / (cellSize * BRUSH_BRISTLE_CELLS)) + strokeSeed);
+        const falloff = Math.sqrt(1 - (distance / radius) ** 2);
+        const speckle = 0.75 + 0.25 * Math.random();
+        const index = dataRow * columns + column;
+        brush[index] = Math.max(brush[index], BRUSH_WET * falloff * bristle * speckle);
+      }
+    }
+    state.hasWetPaint = true;
+  }
+
+  /** @param {PointerEvent} event */
+  function paint(event) {
+    if (reducedMotion || !state) return;
+    const x = event.clientX;
+    const y = event.clientY + window.scrollY;
+    const now = performance.now() / 1000;
+
+    if (!lastSample || now - lastSample.time > BRUSH_NEW_STROKE_SECONDS) {
+      strokeSeed = Math.random() * 1000;
+      brushRadius = BRUSH_RADIUS;
+      lastSample = { x, y, time: now };
+      stamp(x, y, brushRadius * 0.6, 1, 0);
+      return;
+    }
+
+    const distance = Math.hypot(x - lastSample.x, y - lastSample.y);
+    if (distance < 1) return;
+    const speed = distance / Math.max(now - lastSample.time, 1 / 240);
+    // Fast moves give a thin stroke, slow moves a thick one; the radius changes smoothly.
+    const targetRadius = BRUSH_RADIUS - (BRUSH_RADIUS - BRUSH_MIN_RADIUS) * Math.min(1, speed / BRUSH_FAST_SPEED);
+    const startRadius = brushRadius;
+    brushRadius += (targetRadius - brushRadius) * 0.35;
+
+    const directionX = (x - lastSample.x) / distance;
+    const directionY = (y - lastSample.y) / distance;
+    const steps = Math.ceil(distance / (state.cellSize * 0.5));
+    for (let step = 1; step <= steps; step += 1) {
+      const share = step / steps;
+      stamp(
+        lastSample.x + (x - lastSample.x) * share,
+        lastSample.y + (y - lastSample.y) * share,
+        startRadius + (brushRadius - startRadius) * share,
+        directionX,
+        directionY,
+      );
+    }
+    lastSample = { x, y, time: now };
+  }
+  window.addEventListener('pointermove', paint, { passive: true });
+  window.addEventListener('pointerdown', paint, { passive: true });
 
   /**
    * @param {{ width: number, height: number }} viewport
@@ -134,11 +196,16 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
       width: viewport.width,
       height: viewport.height,
       cellSize,
+      columns,
+      rows,
       data,
       texture,
       life: reducedMotion ? emptyLife : placeRandomSoup(emptyLife, 0, 0, columns, rows, START_DENSITY, Math.random),
       trail: new Float32Array(columns * rows),
+      brush: new Float32Array(columns * rows),
+      hasWetPaint: false,
     };
+    lastSample = null;
     writeLifeToTexture();
     material.uniforms.uCells.value = texture;
     material.uniforms.uGrid.value.set(columns, rows);
@@ -166,6 +233,22 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     texture.needsUpdate = true;
   }
 
+  /** Dry the paint and write the wetness (shown up to 1) into the red channel. */
+  function dryBrush(delta) {
+    if (!state.hasWetPaint) return;
+    const { brush, data, texture } = state;
+    let isStillWet = false;
+    for (let index = 0; index < brush.length; index += 1) {
+      if (brush[index] > 0) {
+        brush[index] = Math.max(0, brush[index] - delta * BRUSH_DRY_PER_SECOND);
+        isStillWet ||= brush[index] > 0;
+      }
+      data[index * 4] = Math.round(Math.min(1, brush[index]) * 255);
+    }
+    state.hasWetPaint = isStillWet;
+    texture.needsUpdate = true;
+  }
+
   /** @param {import('../stage.js').FrameState} frame */
   function update({ time, delta, viewport }) {
     // Round the box to whole device pixels; on 125% or 150% screen scaling a CSS size would give uneven gaps.
@@ -190,10 +273,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
 
     if (reducedMotion) return;
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
-
-    const isPointerActive = performance.now() / 1000 - lastPointerSeconds < POINTER_HOLD_SECONDS;
-    const ease = isPointerActive ? POINTER_EASE_IN : POINTER_EASE_OUT;
-    pointer.z += ((isPointerActive ? 1 : 0) - pointer.z) * Math.min(1, delta * ease);
+    dryBrush(delta);
 
     spawnTimer -= delta;
     if (spawnTimer <= 0) {
