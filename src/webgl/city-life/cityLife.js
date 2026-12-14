@@ -10,13 +10,13 @@ const CELL_SIZE = 8;
 const CELL_SIZE_NARROW = 6;
 const NARROW_WIDTH = 760;
 
-const LIFE_STEPS_PER_SECOND = 8;
+const LIFE_STEPS_PER_SECOND = 5;
 /** A cell alive for this many steps dies, so still shapes disappear. */
 const MAX_AGE = 48;
 /** Share of all cells alive when the page opens. */
-const START_DENSITY = 0.05;
-/** New life starts at the edge of the letters this often, in seconds. 0.5 keeps the grid calm. */
-const TEXT_SPAWN_SECONDS = 0.5;
+const START_DENSITY = 0.02;
+/** New life starts at the edge of the letters this often, in seconds. 1.2 keeps the grid calm. */
+const TEXT_SPAWN_SECONDS = 1.2;
 /** Random tries to find a box on the edge of a letter for one spawn. */
 const TEXT_SPAWN_TRIES = 40;
 /** Share of text spawns that are a small burst (R-pentomino); the rest are gliders that fly away from the letter. */

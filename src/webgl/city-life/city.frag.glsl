@@ -21,12 +21,12 @@ varying vec2 vUv;
 
 // Every box has the same background. Only the glyph color changes.
 const vec3 BOX_COLOR = vec3(0.075);
-const float LIFE_GLYPH_RATE = 14.0;
+const float LIFE_GLYPH_RATE = 4.0;     // slow changes, so the background does not flicker
 const float HERO_CALM_RATE = 6.0;
 const float HERO_SCRAMBLE_RATE = 40.0;
 const float TONE_RATE = 2.0;           // glyph brightness changes per second
 const vec2 HERO_TONE = vec2(0.85, 1.0);  // hero glyphs: bright white
-const vec2 LIFE_TONE = vec2(0.85, 1.0);  // Game of Life glyphs: bright white, like the hero glyphs
+const vec2 LIFE_TONE = vec2(0.28, 0.45); // Game of Life glyphs: dim gray, so the texts and the butterfly stand out
 // Brush stroke under the pointer: glyphs move away from the wet paint and push their neighbors. No box is cleared.
 const int BRUSH_REACH = 4;             // boxes on each side used to measure the wetness slope
 const float BRUSH_PUSH = 2.2;          // boxes a glyph moves per unit of wetness slope
