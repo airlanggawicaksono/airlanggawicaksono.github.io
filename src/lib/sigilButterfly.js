@@ -201,7 +201,8 @@ export function renderButterflyMask(pathData) {
   const path = new Path2D(pathData);
   context.fillStyle = '#ffffff';
   context.strokeStyle = '#ffffff';
-  context.lineWidth = 4;
+  // A thin stroke keeps the lines fine: about one box wide, so each line is one row of characters.
+  context.lineWidth = 2;
   context.lineJoin = 'round';
   context.fill(path);
   context.stroke(path);

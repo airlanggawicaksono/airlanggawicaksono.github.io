@@ -70,6 +70,14 @@ float butterflyCoverage(vec2 viewportPoint) {
   return inButterfly.x * inButterfly.y * texture2D(uButterflyMask, butterflyUv).a;
 }
 
+// Atlas indices of the line characters (src/webgl/shared/glyphAtlas.js).
+const float BUTTERFLY_GLYPH_CROSS = 6.0;      // +
+const float BUTTERFLY_GLYPH_FLAT = 8.0;       // -
+const float BUTTERFLY_GLYPH_TIP = 10.0;       // .
+const float BUTTERFLY_GLYPH_RISE = 13.0;      // /
+const float BUTTERFLY_GLYPH_UPRIGHT = 32.0;   // |
+const float BUTTERFLY_GLYPH_FALL = 33.0;      // \
+
 // Highest butterfly coverage of five points in a box, so thin lines still light up the box.
 float butterflyInBox(vec2 boxCenter) {
   float spread = uCellSize * 0.3;
@@ -79,6 +87,29 @@ float butterflyInBox(vec2 boxCenter) {
   coverage = max(coverage, butterflyCoverage(boxCenter + vec2(spread, -spread)));
   coverage = max(coverage, butterflyCoverage(boxCenter + vec2(-spread, -spread)));
   return coverage;
+}
+
+// How much the butterfly continues on both sides of a box along one direction (in boxes, y down).
+float butterflyLineScore(vec2 boxCenter, vec2 direction) {
+  vec2 near = direction * uCellSize;
+  return butterflyInBox(boxCenter + near) + butterflyInBox(boxCenter - near)
+    + 0.5 * (butterflyInBox(boxCenter + near * 2.0) + butterflyInBox(boxCenter - near * 2.0));
+}
+
+// Line character that follows the butterfly line through this box: - | / \, '.' at a tip, '+' where lines cross.
+float butterflyGlyph(vec2 boxCenter) {
+  float flat = butterflyLineScore(boxCenter, vec2(1.0, 0.0));
+  float upright = butterflyLineScore(boxCenter, vec2(0.0, 1.0));
+  float fall = butterflyLineScore(boxCenter, vec2(1.0, 1.0));   // down to the right
+  float rise = butterflyLineScore(boxCenter, vec2(1.0, -1.0));  // up to the right
+  float best = max(max(flat, upright), max(fall, rise));
+  float weakest = min(min(flat, upright), min(fall, rise));
+  if (best < 0.6) return BUTTERFLY_GLYPH_TIP;
+  if (weakest > 1.6) return BUTTERFLY_GLYPH_CROSS;
+  if (best == flat) return BUTTERFLY_GLYPH_FLAT;
+  if (best == upright) return BUTTERFLY_GLYPH_UPRIGHT;
+  if (best == fall) return BUTTERFLY_GLYPH_FALL;
+  return BUTTERFLY_GLYPH_RISE;
 }
 
 void main() {
@@ -125,7 +156,7 @@ void main() {
   vec2 scatterCenter = (scatterCell + 0.5) * uCellSize - vec2(0.0, uScroll);
   float isAboutGlyph = step(0.5, aboutCoverage(scatterCenter)) * step(0.01, dissolve);
 
-  // Butterfly: one round dot per box; more coverage gives a bigger dot. The brush pushes the dots like glyphs.
+  // Butterfly: one ASCII line character per box. The brush pushes them like glyphs.
   float butterfly = butterflyInBox(center);
   float isButterflyDot = step(0.15, butterfly) * step(seed, uIntro);
 
@@ -141,10 +172,13 @@ void main() {
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
   } else if (isButterflyDot > 0.5) {
-    float radius = mix(0.16, 0.42, butterfly);
-    float dotDistance = length(glyphLocal - 0.5);
-    float dotMask = (1.0 - smoothstep(radius - 0.08, radius, dotDistance)) * box;
-    color = mix(background, vec3(glyphTone(seed, HERO_TONE)), dotMask);
+    // Calm: the line character. Under the brush: random changing glyphs, like the hero text.
+    float lineGlyph = butterflyGlyph(center);
+    float glyph = stir > 0.15 ? glyphIndex(seed, uTime, HERO_SCRAMBLE_RATE) : lineGlyph;
+    float mask = glyphMask(glyph, glyphLocal) * box;
+    // Thin parts of the line are dimmer, so the drawing keeps a fine line look.
+    float tone = glyphTone(seed, HERO_TONE) * mix(0.55, 1.0, butterfly);
+    color = mix(background, vec3(tone), mask);
   } else if (life > 0.01) {
     // Live Game of Life cells: a gray changing glyph with a short fading trail.
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), glyphLocal) * box;
