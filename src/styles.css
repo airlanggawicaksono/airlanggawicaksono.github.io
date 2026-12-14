@@ -302,10 +302,10 @@ html {
   padding: 40px var(--gutter) 200px;
 }
 
-/* Same ratio as the evolution canvas (640 x 240). */
+/* Same ratio as the evolution canvas (640 x 300). */
 .evolution-stage {
   width: min(92vw, 900px);
-  aspect-ratio: 640 / 240;
+  aspect-ratio: 640 / 300;
 }
 
 .evolution-stage canvas {
@@ -324,6 +324,15 @@ html {
   position: relative;
   padding: 40px var(--gutter);
   scroll-margin-top: 40px;
+}
+
+/* CV sections alternate sides: Publications left, Experience right, Projects left, Education right, Skills left. */
+#experience,
+#education {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
 }
 
 .cv-list {
@@ -439,6 +448,13 @@ html {
 
   .butterfly {
     width: min(34vw, 140px);
+  }
+
+  /* Phones: CV sections are all left aligned. */
+  #experience,
+  #education {
+    align-items: flex-start;
+    text-align: left;
   }
 
   /* Phones: every timeline item is left aligned. */
