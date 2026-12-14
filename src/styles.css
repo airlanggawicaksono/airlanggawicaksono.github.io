@@ -137,7 +137,30 @@ main,
   display: flex;
   /* The text sits at the top of its section; the top padding keeps it below the fixed header. */
   align-items: flex-start;
+  flex-direction: column;
+  gap: 48px;
   padding: 120px var(--gutter) 160px;
+}
+
+/* Fine line butterfly under the about text: 1 device pixel strokes at every size. */
+.butterfly {
+  width: min(46vw, 560px);
+  height: auto;
+  overflow: visible;
+  color: var(--fg);
+  pointer-events: none;
+}
+
+.butterfly path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.butterfly .butterfly-node {
+  fill: currentColor;
 }
 
 .about-type {
