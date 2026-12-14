@@ -9,6 +9,7 @@ import { renderTextImage } from './lib/renderTextImage.js';
 import { renderSvgMask } from './lib/renderSvgMask.js';
 import butterflySvg from './assets/butterfly.svg?raw';
 import { startEvolution } from './lib/evolution.js';
+import { startMlVisuals } from './lib/mlVisuals.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -55,6 +56,8 @@ async function main() {
   // The canvas animates with or without WebGL; with WebGL the grid draws it with glyphs.
   const evolutionElement = document.querySelector('#evolution-stage');
   const evolutionCanvas = startEvolution(evolutionElement, reducedMotion);
+  // ASCII machine learning visuals beside the CV sections; plain canvas text, so they work without WebGL.
+  startMlVisuals(reducedMotion);
 
   let stage;
   try {

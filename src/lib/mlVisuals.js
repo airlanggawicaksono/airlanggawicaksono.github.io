@@ -1,0 +1,285 @@
+/**
+ * Small machine learning visuals made of ASCII characters, for the empty side of each CV section.
+ * Each visual is a grid of characters redrawn about 12 times per second, only while it is on screen.
+ * Kinds: attention (token by token heatmap), arcs (attention between words), importance (feature bars)
+ * and embedding (points of three languages that spread and gather).
+ */
+
+/** Characters from light to dense; a weight 0..1 picks one. */
+const RAMP = ' .-=+*#%@';
+const CELL_WIDTH = 10;
+const ROW_HEIGHT = 13;
+const FONT_SIZE = 9;
+const FRAME_MS = 80;
+
+const DEFAULT_TOKENS = {
+  attention: ['the', 'model', 'reads', 'many', 'languages', 'at', 'once'],
+  arcs: ['apa', 'kabar', 'how', 'are', 'you', 'wie', 'gehts'],
+  importance: ['context length', 'token frequency', 'script type', 'syntax depth', 'word length', 'layer depth'],
+  embedding: [],
+};
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const smoothstep = (value) => {
+  const share = clamp(value, 0, 1);
+  return share * share * (3 - 2 * share);
+};
+/** Repeatable noise 0..1 for a number. */
+const noise = (value) => {
+  const x = Math.sin(value * 127.1) * 43758.5453;
+  return x - Math.floor(x);
+};
+const rampChar = (weight) => RAMP[Math.round(clamp(weight, 0, 1) * (RAMP.length - 1))];
+
+function softmax(scores) {
+  const highest = Math.max(...scores);
+  const exponents = scores.map((score) => Math.exp(score - highest));
+  const sum = exponents.reduce((total, value) => total + value, 0);
+  return exponents.map((value) => value / sum);
+}
+
+/** An empty character grid with a brightness 0..1 per character. */
+function createScreen(columns, rows) {
+  return {
+    columns,
+    rows,
+    chars: Array.from({ length: rows }, () => Array(columns).fill(' ')),
+    tones: Array.from({ length: rows }, () => Array(columns).fill(0)),
+  };
+}
+
+function put(screen, x, y, char, tone) {
+  const column = Math.round(x);
+  const row = Math.round(y);
+  if (column < 0 || row < 0 || column >= screen.columns || row >= screen.rows) return;
+  screen.chars[row][column] = char;
+  screen.tones[row][column] = tone;
+}
+
+function write(screen, x, y, text, tone) {
+  [...text].forEach((char, index) => put(screen, x + index, y, char, tone));
+}
+
+/** Causal self-attention of one head: each row attends to itself and earlier tokens. The query row sweeps down. */
+function drawAttention(screen, seconds, words) {
+  const count = words.length;
+  const labelWidth = Math.max(...words.map((word) => word.length)) + 1;
+  const cellWidth = Math.max(1, Math.min(
+    Math.floor((screen.columns - labelWidth) / count),
+    Math.floor((((screen.rows - 3) / count) * ROW_HEIGHT) / CELL_WIDTH),
+  ));
+  const cellHeight = Math.max(1, Math.round((cellWidth * CELL_WIDTH) / ROW_HEIGHT));
+  const gap = cellWidth > 2 ? 1 : 0;
+  const query = Math.floor(seconds * 0.8) % count;
+
+  for (let row = 0; row < count; row += 1) {
+    const scores = [];
+    for (let column = 0; column <= row; column += 1) {
+      scores.push(1.4 * Math.cos(row * 1.7 + column * 2.3 + seconds * 0.9) - 0.25 * (row - column) + (column === 0 ? 0.6 : 0));
+    }
+    const weights = softmax(scores);
+    const top = Math.max(...weights);
+    const isQuery = row === query;
+    write(screen, 0, row * cellHeight + Math.floor(cellHeight / 2), words[row].padStart(labelWidth - 1), isQuery ? 1 : 0.5);
+    for (let column = 0; column < count; column += 1) {
+      for (let dy = 0; dy < cellHeight; dy += 1) {
+        for (let dx = 0; dx < cellWidth - gap; dx += 1) {
+          const x = labelWidth + column * cellWidth + dx;
+          const y = row * cellHeight + dy;
+          if (column > row) {
+            if (dx === 0 && dy === 0) put(screen, x, y, '.', 0.15);
+          } else {
+            put(screen, x, y, rampChar(weights[column] / top), isQuery ? 1 : 0.55);
+          }
+        }
+      }
+    }
+  }
+  const footer = count * cellHeight;
+  words.forEach((word, column) => {
+    put(screen, labelWidth + column * cellWidth + Math.floor((cellWidth - gap) / 2), footer, word[0], 0.6);
+  });
+  write(screen, 0, footer + 2, `head ${1 + (Math.floor(seconds / 6) % 8)}  query ${words[query]}`, 0.6);
+}
+
+/** Attention from one word to all others, drawn as arcs; the query word moves along the sentence. */
+function drawArcs(screen, seconds, words) {
+  const count = words.length;
+  const total = words.reduce((sum, word) => sum + word.length, 0) + 2 * (count - 1);
+  const base = screen.rows - 2;
+  let x = Math.max(0, Math.floor((screen.columns - total) / 2));
+  const starts = words.map((word) => {
+    const start = x;
+    x += word.length + 2;
+    return start;
+  });
+  const centers = words.map((word, index) => starts[index] + (word.length - 1) / 2);
+  const query = Math.floor(seconds * 0.7) % count;
+  const others = words.map((_, index) => index).filter((index) => index !== query);
+  const weights = softmax(others.map((index) => 1.5 * Math.cos(query * 1.3 + index * 2.1 + seconds) - 0.15 * Math.abs(query - index)));
+  const top = Math.max(...weights);
+  const strength = new Map(others.map((index, position) => [index, weights[position] / top]));
+
+  others.forEach((index) => {
+    const share = strength.get(index);
+    const dx = centers[index] - centers[query];
+    const height = Math.min(base - 2, Math.abs(dx) * 0.35 + 1);
+    const steps = Math.ceil(Math.abs(dx) * 2) + 2;
+    const char = share > 0.66 ? '*' : share > 0.33 ? '+' : '.';
+    for (let step = 0; step <= steps; step += 1) {
+      const along = step / steps;
+      put(screen, centers[query] + dx * along, base - 1 - Math.sin(Math.PI * along) * height, char, 0.25 + 0.75 * share);
+    }
+  });
+  words.forEach((word, index) => {
+    const tone = index === query ? 1 : 0.4 + 0.5 * (strength.get(index) ?? 0);
+    write(screen, starts[index], base, word, tone);
+  });
+  put(screen, centers[query], base + 1, '^', 1);
+  write(screen, 0, 0, 'token attention', 0.5);
+}
+
+/** Feature importance bars whose values change slowly; bars slide to their new rank instead of jumping. */
+function drawImportance(screen, seconds, features, state) {
+  const values = features.map((_, index) => (0.2 + 0.8 * (0.5 + 0.5 * Math.sin(seconds * 0.5 + index * 1.9))) * (1 - index * 0.05));
+  const order = values.map((_, index) => index).sort((a, b) => values[b] - values[a]);
+  const rank = [];
+  order.forEach((index, position) => {
+    rank[index] = position;
+  });
+  state.rows ??= features.map((_, index) => index);
+  state.rows = state.rows.map((row, index) => row + (rank[index] - row) * 0.15);
+
+  const labelWidth = Math.max(...features.map((feature) => feature.length)) + 1;
+  const barWidth = Math.max(4, screen.columns - labelWidth - 6);
+  const top = Math.max(...values);
+  features.forEach((feature, index) => {
+    const y = 1 + Math.round(state.rows[index] * 2);
+    const length = Math.round((values[index] / top) * barWidth);
+    const isFirst = rank[index] === 0;
+    write(screen, 0, y, feature.padEnd(labelWidth), isFirst ? 1 : 0.55);
+    for (let bar = 0; bar < barWidth; bar += 1) {
+      put(screen, labelWidth + bar, y, bar < length ? '#' : '.', bar < length ? (isFirst ? 1 : 0.75) : 0.2);
+    }
+    write(screen, labelWidth + barWidth + 1, y, values[index].toFixed(2), 0.6);
+  });
+  write(screen, 0, 1 + features.length * 2, 'feature importance', 0.5);
+}
+
+/** Points of three languages that spread out and gather into clusters again. */
+function drawEmbedding(screen, seconds) {
+  const clusters = [
+    { label: 'ID', char: 'i', center: [0.25, 0.35] },
+    { label: 'EN', char: 'e', center: [0.72, 0.3] },
+    { label: 'DE', char: 'd', center: [0.5, 0.72] },
+  ];
+  const gather = smoothstep(0.5 + 0.8 * Math.sin(seconds * 0.45));
+  const width = screen.columns - 1;
+  const height = screen.rows - 2;
+  clusters.forEach((cluster, clusterIndex) => {
+    for (let point = 0; point < 10; point += 1) {
+      const id = clusterIndex * 10 + point;
+      const scatter = [0.05 + noise(id) * 0.9, 0.1 + noise(id + 50) * 0.8];
+      const angle = noise(id + 90) * Math.PI * 2;
+      const radius = 0.04 + noise(id + 130) * 0.08;
+      const near = [cluster.center[0] + Math.cos(angle) * radius, cluster.center[1] + Math.sin(angle) * radius * 1.3];
+      const drift = 0.01 * Math.sin(seconds + id);
+      const x = scatter[0] + (near[0] - scatter[0]) * gather + drift;
+      const y = scatter[1] + (near[1] - scatter[1]) * gather - drift;
+      put(screen, x * width, y * height, cluster.char, 0.5 + 0.5 * gather);
+    }
+    if (gather > 0.6) write(screen, cluster.center[0] * width - 0.5, cluster.center[1] * height - 2, cluster.label, gather);
+  });
+  write(screen, 0, screen.rows - 1, 'embedding space', 0.5);
+}
+
+const DRAWERS = { attention: drawAttention, arcs: drawArcs, importance: drawImportance, embedding: drawEmbedding };
+
+/** @param {CanvasRenderingContext2D} context */
+function paint(context, screen) {
+  context.font = `${FONT_SIZE}px "Press Start 2P", monospace`;
+  context.textBaseline = 'top';
+  for (let row = 0; row < screen.rows; row += 1) {
+    for (let column = 0; column < screen.columns; column += 1) {
+      const char = screen.chars[row][column];
+      if (char === ' ') continue;
+      context.fillStyle = `rgba(255, 255, 255, ${screen.tones[row][column]})`;
+      context.fillText(char, column * CELL_WIDTH, row * ROW_HEIGHT + 2);
+    }
+  }
+}
+
+/**
+ * One frame of a visual as plain text, for quick checks outside the browser.
+ * @param {string} kind
+ * @param {number} columns
+ * @param {number} rows
+ * @param {number} seconds
+ */
+export function renderAsText(kind, columns, rows, seconds) {
+  const screen = createScreen(columns, rows);
+  DRAWERS[kind](screen, seconds, DEFAULT_TOKENS[kind], {});
+  return screen.chars.map((row) => row.join('').trimEnd()).join('\n');
+}
+
+/**
+ * Start one visual in an element with data-visual (and optional data-tokens, separated by spaces).
+ * @param {HTMLElement} element
+ * @param {boolean} reducedMotion true draws one still frame
+ */
+function startMlVisual(element, reducedMotion) {
+  const kind = element.dataset.visual;
+  const draw = DRAWERS[kind];
+  if (!draw) return;
+  const tokens = element.dataset.tokens ? element.dataset.tokens.split(' ') : DEFAULT_TOKENS[kind];
+  const canvas = document.createElement('canvas');
+  element.append(canvas);
+  const context = canvas.getContext('2d');
+  const state = {};
+  const startTime = performance.now();
+  let isVisible = false;
+  let lastFrame = 0;
+
+  function render(seconds) {
+    const width = element.clientWidth;
+    const height = element.clientHeight;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const screen = createScreen(Math.floor(width / CELL_WIDTH), Math.floor(height / ROW_HEIGHT));
+    if (screen.columns < 4 || screen.rows < 4) return;
+    draw(screen, seconds, tokens, state);
+    paint(context, screen);
+  }
+
+  if (reducedMotion) {
+    const still = () => render(3);
+    new ResizeObserver(still).observe(element);
+    document.fonts?.ready.then(still);
+    return;
+  }
+
+  function tick(now) {
+    if (!isVisible) return;
+    if (now - lastFrame >= FRAME_MS) {
+      lastFrame = now;
+      render((now - startTime) / 1000);
+    }
+    requestAnimationFrame(tick);
+  }
+  // Animate only while the visual is on screen.
+  new IntersectionObserver(([entry]) => {
+    const wasVisible = isVisible;
+    isVisible = entry.isIntersecting;
+    if (isVisible && !wasVisible) requestAnimationFrame(tick);
+  }).observe(element);
+}
+
+/** Start every visual on the page. @param {boolean} reducedMotion */
+export function startMlVisuals(reducedMotion) {
+  document.querySelectorAll('.cv-visual').forEach((element) => startMlVisual(element, reducedMotion));
+}

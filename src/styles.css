@@ -339,19 +339,58 @@ html {
 }
 
 /* CV sections: VT323 body text stays readable at length; titles reuse .section-title. */
+/* CV sections: text in one column, an ASCII machine learning visual in the empty column beside it. */
 .cv {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr);
+  grid-template-areas:
+    'title visual'
+    'body visual';
+  column-gap: clamp(24px, 4vw, 64px);
+  align-items: start;
   padding: 40px var(--gutter);
   scroll-margin-top: 40px;
+}
+
+.cv > .section-title {
+  grid-area: title;
+}
+
+.cv > .cv-list,
+.cv > .cv-skills {
+  grid-area: body;
+}
+
+.cv-visual {
+  grid-area: visual;
+  align-self: center;
+  justify-self: end;
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 5 / 4;
+  pointer-events: none;
+}
+
+.cv-visual canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* CV sections alternate sides: Publications left, Experience right, Projects left, Education right, Skills left. */
 #experience,
 #education {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
+  grid-template-areas:
+    'visual title'
+    'visual body';
   text-align: right;
+}
+
+#experience .cv-visual,
+#education .cv-visual {
+  justify-self: start;
 }
 
 .cv-list {
@@ -476,11 +515,24 @@ html {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Phones: CV sections are all left aligned. */
+  /* Phones: CV sections are one left aligned column, the visual under the text. */
+  .cv,
   #experience,
   #education {
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'title'
+      'body'
+      'visual';
     text-align: left;
+  }
+
+  .cv-visual,
+  #experience .cv-visual,
+  #education .cv-visual {
+    justify-self: start;
+    max-width: 320px;
+    margin-top: 16px;
   }
 
   /* Phones: every timeline item is left aligned. */
