@@ -10,6 +10,8 @@ uniform float uScroll;        // page scroll in CSS pixels; the grid moves with 
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), rows from the top
 uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uAsideMask; // text right of the butterfly, coverage in alpha (smooth edges), rows from the top
+uniform vec4 uAsideRect;      // that text element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uButterflyMask; // butterfly coverage in alpha (smooth edges), rows from the top
 uniform vec4 uButterflyRect;  // butterfly element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
@@ -57,10 +59,15 @@ float heroAt(vec2 viewportPoint) {
 }
 
 // About text coverage 0..1 at a viewport point, with smooth edges.
+float textCoverage(sampler2D mask, vec4 rect, vec2 viewportPoint) {
+  vec2 textUv = (viewportPoint - rect.xy) / rect.zw;
+  vec2 inText = step(vec2(0.0), textUv) * step(textUv, vec2(1.0));
+  return inText.x * inText.y * texture2D(mask, textUv).a;
+}
+
+// Both texts next to the butterfly break into glyphs the same way.
 float aboutCoverage(vec2 viewportPoint) {
-  vec2 aboutUv = (viewportPoint - uAboutRect.xy) / uAboutRect.zw;
-  vec2 inAbout = step(vec2(0.0), aboutUv) * step(aboutUv, vec2(1.0));
-  return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
+  return max(textCoverage(uAboutMask, uAboutRect, viewportPoint), textCoverage(uAsideMask, uAsideRect, viewportPoint));
 }
 
 // Butterfly coverage 0..1 at a viewport point.

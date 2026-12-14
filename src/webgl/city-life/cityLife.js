@@ -67,12 +67,13 @@ function createMaskTexture(image, filter) {
  * The simulation and the brush run on the CPU; the shader draws every box.
  * @param {{ glyphs: import('../shared/glyphAtlas.js').GlyphUniforms, reducedMotion: boolean,
  *           hero: { element: HTMLElement, mask: ImageData },
- *           about: { element: HTMLElement, mask: ImageData },
+ *           about: { element: HTMLElement, mask: ImageData }, aside: { element: HTMLElement, mask: ImageData },
  *           butterfly: { element: Element, mask: ImageData }, pixelRatio: number }} options
  */
-export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, pixelRatio }) {
+export function createCityLife({ glyphs, reducedMotion, hero, about, aside, butterfly, pixelRatio }) {
   const heroMask = createMaskTexture(hero.mask, NearestFilter);
   const aboutMask = createMaskTexture(about.mask, LinearFilter);
+  const asideMask = createMaskTexture(aside.mask, LinearFilter);
   const butterflyMask = createMaskTexture(butterfly.mask, LinearFilter);
 
   const material = new ShaderMaterial({
@@ -94,6 +95,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
       uAboutMask: { value: aboutMask },
       uAboutRect: { value: new Vector4(0, 0, 1, 1) },
+      uAsideMask: { value: asideMask },
+      uAsideRect: { value: new Vector4(0, 0, 1, 1) },
       uButterflyMask: { value: butterflyMask },
       uButterflyRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
@@ -332,6 +335,8 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
 
     const aboutRect = about.element.getBoundingClientRect();
     uniforms.uAboutRect.value.set(aboutRect.left, aboutRect.top, aboutRect.width, aboutRect.height);
+    const asideRect = aside.element.getBoundingClientRect();
+    uniforms.uAsideRect.value.set(asideRect.left, asideRect.top, asideRect.width, asideRect.height);
     const butterflyRect = butterfly.element.getBoundingClientRect();
     uniforms.uButterflyRect.value.set(butterflyRect.left, butterflyRect.top, butterflyRect.width, butterflyRect.height);
 
@@ -344,6 +349,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
     if (uniforms.uIntro.value >= 1 && spawnTimer <= 0) {
       spawnFromText(rect, (column, pageRow) => isMaskCell(column, pageRow, rect, hero.mask));
       spawnFromText(aboutRect, (column, pageRow) => isMaskCell(column, pageRow, aboutRect, about.mask));
+      spawnFromText(asideRect, (column, pageRow) => isMaskCell(column, pageRow, asideRect, aside.mask));
       spawnTimer = TEXT_SPAWN_SECONDS;
     }
 

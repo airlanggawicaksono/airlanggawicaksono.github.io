@@ -25,6 +25,8 @@ const ABOUT_LINES = ["I'm Like", 'A Concept.'];
 /** Press Start 2P capitals are about 84px tall at 96px, so 88px leaves a small gap between the rows, like the hero. */
 const ABOUT_LINE_HEIGHT = 88;
 const ABOUT_FONT = '400 96px "Press Start 2P"';
+/** Text on the right of the butterfly; same font, line height and effect as the about text. */
+const ASIDE_LINES = ['In between times', 'Above Space.'];
 
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
 const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT, '400 56px "VT323"'];
@@ -59,6 +61,13 @@ async function main() {
   const aboutElement = document.querySelector('#about-type');
   const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
   aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
+  // The CSS width scales with the mask width, so both texts have the same letter size.
+  aboutElement.style.setProperty('--mask-width', String(aboutMask.width));
+
+  const asideElement = document.querySelector('#aside-type');
+  const asideMask = renderTextImage(ASIDE_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
+  asideElement.style.aspectRatio = `${asideMask.width} / ${asideMask.height}`;
+  asideElement.style.setProperty('--mask-width', String(asideMask.width));
 
   document.documentElement.classList.add('has-webgl');
   const butterflyElement = document.querySelector('.butterfly');
@@ -69,6 +78,7 @@ async function main() {
     reducedMotion,
     hero: { element: heroElement, mask: heroMask },
     about: { element: aboutElement, mask: aboutMask },
+    aside: { element: asideElement, mask: asideMask },
     butterfly: { element: butterflyElement, mask: butterflyMask },
     pixelRatio: stage.pixelRatio,
   });

@@ -105,7 +105,8 @@ main,
 }
 
 .hero-type-text,
-.about-type-text {
+.about-type-text,
+.aside-type-text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -144,8 +145,7 @@ main,
 
 /* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
 .butterfly {
-  /* Not wider than the text, so centering it under the text never pushes it past the left edge. */
-  width: min(32vw, 460px);
+  width: min(24vw, 400px);
   height: auto;
   overflow: visible;
   color: var(--fg);
@@ -163,21 +163,34 @@ main,
   visibility: hidden;
 }
 
-/* The text on the left and the butterfly on its right, both centered on the same horizontal line. */
+/* Three columns: the two side columns are equal, so the butterfly sits exactly in the middle of the page. */
 .about-block {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(24px, 4vw, 64px);
+  gap: clamp(16px, 3vw, 48px);
+  width: 100%;
 }
 
-.about-type {
-  /* The longest line has 10 characters, so this width keeps the letters as big as the one-line text before. */
-  width: min(32vw, 480px);
+.aside-type {
+  justify-self: end;
   margin: 0;
 }
 
-.no-webgl .about-type-text {
+/* --mask-width is the text canvas width (set in src/main.js), so both texts get the same letter size. */
+.about-type,
+.aside-type {
+  /* 0.018vw per canvas pixel keeps the longer right text inside its column next to the butterfly. */
+  width: min(calc(var(--mask-width, 976) * 0.018vw), calc(var(--mask-width, 976) * 0.33px));
+}
+
+.about-type {
+  justify-self: start;
+  margin: 0;
+}
+
+.no-webgl .about-type-text,
+.no-webgl .aside-type-text {
   position: static;
   display: block;
   width: auto;
