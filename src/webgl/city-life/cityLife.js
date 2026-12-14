@@ -4,9 +4,9 @@ import vertexShader from '../shared/plane.vert.glsl?raw';
 import fragmentShader from './city.frag.glsl?raw';
 import { PATTERNS, createLifeGrid, placePattern, placeRandomSoup, stepLife } from '../../lib/gameOfLife.js';
 
-/** Box size in CSS pixels. Every box is one pixel of the hero text, a Game of Life cell or a town cell. */
-const CELL_SIZE = 12;
-const CELL_SIZE_NARROW = 8;
+/** Box size in CSS pixels. Every box is one pixel of the hero text or a Game of Life cell. */
+const CELL_SIZE = 8;
+const CELL_SIZE_NARROW = 6;
 const NARROW_WIDTH = 760;
 
 const LIFE_STEPS_PER_SECOND = 8;
@@ -26,6 +26,10 @@ const INTRO_SECONDS = 1.2;
 const RIPPLE_COUNT = 10;
 /** A new ring starts when the pointer has moved this many CSS pixels since the last ring. */
 const RIPPLE_STEP = 28;
+/** Glyphs stay pushed away while the pointer moved within this many seconds. */
+const POINTER_HOLD_SECONDS = 0.6;
+/** How fast the push away from the pointer grows and fades, per second. */
+const POINTER_EASE = 8;
 
 /**
  * Full-screen grid of boxes that scrolls with the page. Each box shows one of:
@@ -42,6 +46,9 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
 
   /** Ring centers in page CSS pixels (y down) and start time in seconds; time -1 = unused. */
   const ripples = Array.from({ length: RIPPLE_COUNT }, () => new Vector3(0, 0, -1));
+  /** Pointer in page CSS pixels (y down); z = how strongly glyphs move away from it, 0..1. */
+  const pointer = new Vector3(-1e5, -1e5, 0);
+  let lastPointerSeconds = -1e5;
 
   const material = new ShaderMaterial({
     vertexShader,
@@ -60,6 +67,7 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
       uHeroRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
       uRipples: { value: ripples },
+      uPointer: { value: pointer },
       uTime: { value: 0 },
     },
   });
@@ -74,10 +82,14 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
     if (reducedMotion) return;
     const x = event.clientX;
     const y = event.clientY + window.scrollY;
+    // Same clock as the frame time the shader receives (requestAnimationFrame time in seconds).
+    const now = performance.now() / 1000;
+    pointer.x = x;
+    pointer.y = y;
+    lastPointerSeconds = now;
     if (Math.hypot(x - lastRipple.x, y - lastRipple.y) < RIPPLE_STEP) return;
     lastRipple = { x, y };
-    // Same clock as the frame time the shader receives (requestAnimationFrame time in seconds).
-    ripples[nextRipple].set(x, y, performance.now() / 1000);
+    ripples[nextRipple].set(x, y, now);
     nextRipple = (nextRipple + 1) % RIPPLE_COUNT;
   }
   window.addEventListener('pointermove', addRipple, { passive: true });
@@ -165,6 +177,9 @@ export function createCityLife({ glyphs, reducedMotion, hero }) {
 
     if (reducedMotion) return;
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
+
+    const isPointerActive = performance.now() / 1000 - lastPointerSeconds < POINTER_HOLD_SECONDS;
+    pointer.z += ((isPointerActive ? 1 : 0) - pointer.z) * Math.min(1, delta * POINTER_EASE);
 
     spawnTimer -= delta;
     if (spawnTimer <= 0) {
