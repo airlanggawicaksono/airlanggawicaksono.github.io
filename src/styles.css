@@ -144,7 +144,7 @@ main,
 
 /* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(46vw, 560px);
+  width: min(60vw, 720px);
   height: auto;
   overflow: visible;
   color: var(--fg);
@@ -155,6 +155,11 @@ main,
   fill: currentColor;
   fill-rule: nonzero;
   stroke: none;
+}
+
+/* With WebGL the grid draws the butterfly as dots; the SVG only keeps its place in the layout. */
+.has-webgl .butterfly {
+  visibility: hidden;
 }
 
 .about-type {

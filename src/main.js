@@ -5,7 +5,7 @@ import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { renderTextImage } from './lib/renderTextImage.js';
-import { buildSigilButterflyPath } from './lib/sigilButterfly.js';
+import { buildSigilButterflyPath, renderButterflyMask } from './lib/sigilButterfly.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -34,8 +34,9 @@ function loadCanvasFonts() {
 }
 
 async function main() {
-  // The butterfly is plain SVG, so it shows with or without WebGL.
-  document.querySelector('#butterfly-path')?.setAttribute('d', buildSigilButterflyPath());
+  // The SVG butterfly shows when WebGL is missing; with WebGL the grid draws it as dots.
+  const butterflyPath = buildSigilButterflyPath();
+  document.querySelector('#butterfly-path')?.setAttribute('d', butterflyPath);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -59,11 +60,16 @@ async function main() {
   const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
   aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
 
+  document.documentElement.classList.add('has-webgl');
+  const butterflyElement = document.querySelector('.butterfly');
+  const butterflyMask = renderButterflyMask(butterflyPath);
+
   const grid = createCityLife({
     glyphs: createGlyphUniforms(),
     reducedMotion,
     hero: { element: heroElement, mask: heroMask },
     about: { element: aboutElement, mask: aboutMask },
+    butterfly: { element: butterflyElement, mask: butterflyMask },
     pixelRatio: stage.pixelRatio,
   });
   stage.add(grid.mesh, grid.update);

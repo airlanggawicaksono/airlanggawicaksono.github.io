@@ -10,6 +10,8 @@ uniform float uScroll;        // page scroll in CSS pixels; the grid moves with 
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), rows from the top
 uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uButterflyMask; // butterfly coverage in alpha (smooth edges), rows from the top
+uniform vec4 uButterflyRect;  // butterfly element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
 
@@ -61,6 +63,24 @@ float aboutCoverage(vec2 viewportPoint) {
   return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
 }
 
+// Butterfly coverage 0..1 at a viewport point.
+float butterflyCoverage(vec2 viewportPoint) {
+  vec2 butterflyUv = (viewportPoint - uButterflyRect.xy) / uButterflyRect.zw;
+  vec2 inButterfly = step(vec2(0.0), butterflyUv) * step(butterflyUv, vec2(1.0));
+  return inButterfly.x * inButterfly.y * texture2D(uButterflyMask, butterflyUv).a;
+}
+
+// Highest butterfly coverage of five points in a box, so thin lines still light up the box.
+float butterflyInBox(vec2 boxCenter) {
+  float spread = uCellSize * 0.3;
+  float coverage = butterflyCoverage(boxCenter);
+  coverage = max(coverage, butterflyCoverage(boxCenter + vec2(spread, spread)));
+  coverage = max(coverage, butterflyCoverage(boxCenter + vec2(-spread, spread)));
+  coverage = max(coverage, butterflyCoverage(boxCenter + vec2(spread, -spread)));
+  coverage = max(coverage, butterflyCoverage(boxCenter + vec2(-spread, -spread)));
+  return coverage;
+}
+
 void main() {
   // The grid is counted in whole device pixels (y down), so every box and every gap has the same size on screen.
   vec2 device = floor(vec2(gl_FragCoord.x, uBufferHeight - gl_FragCoord.y));
@@ -105,6 +125,10 @@ void main() {
   vec2 scatterCenter = (scatterCell + 0.5) * uCellSize - vec2(0.0, uScroll);
   float isAboutGlyph = step(0.5, aboutCoverage(scatterCenter)) * step(0.01, dissolve);
 
+  // Butterfly: one round dot per box; more coverage gives a bigger dot. The brush pushes the dots like glyphs.
+  float butterfly = butterflyInBox(center);
+  float isButterflyDot = step(0.15, butterfly) * step(seed, uIntro);
+
   vec3 color = background;
   if (isText > 0.5) {
     // Hero text: a bright changing glyph; at the stroke edge it changes faster.
@@ -116,6 +140,11 @@ void main() {
     float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, dissolve);
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
+  } else if (isButterflyDot > 0.5) {
+    float radius = mix(0.16, 0.42, butterfly);
+    float dotDistance = length(glyphLocal - 0.5);
+    float dotMask = (1.0 - smoothstep(radius - 0.08, radius, dotDistance)) * box;
+    color = mix(background, vec3(glyphTone(seed, HERO_TONE)), dotMask);
   } else if (life > 0.01) {
     // Live Game of Life cells: a gray changing glyph with a short fading trail.
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), glyphLocal) * box;

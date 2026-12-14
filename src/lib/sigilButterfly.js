@@ -37,6 +37,17 @@ const WING_STROKES = [
   { curve: [[0, -70], [10, -120], [30, -160], [70, -190]], width: 2.5, thorns: [[0.85, -1, 14]], echo: 0 },
 ];
 
+/**
+ * Webbed wing parts, like a bat wing: thin lines fan out from the root to each tip,
+ * and the edge between two tips sags toward the root, so the edge looks scalloped.
+ */
+const WING_WEBS = [
+  { root: [12, -10], tips: [[262, -250], [262, -186], [256, -124], [236, -74], [196, -40]], hatchesBetween: 2 },
+  { root: [12, 10], tips: [[200, 118], [196, 172], [168, 226], [112, 288]], hatchesBetween: 2 },
+];
+/** Share of the distance to the root that a scallop edge sags inward. */
+const SCALLOP_SAG = 0.22;
+
 /** Lines on the center axis; they are symmetric, so they are drawn once. */
 const CENTER_STROKES = [
   { curve: [[0, -80], [0, -20], [0, 80], [0, 200]], width: 8 },
@@ -130,11 +141,81 @@ function wingStrokeShapes(stroke) {
   return shapes;
 }
 
+/** Cubic control points of a straight line. */
+function lineCurve(from, to) {
+  const third = (share) => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+  return [from, third(1 / 3), third(2 / 3), to];
+}
+
+/** Cubic control points of a quadratic curve from `from` to `to` that bends toward `control`. */
+function quadraticCurve(from, control, to) {
+  return [
+    from,
+    [from[0] + ((control[0] - from[0]) * 2) / 3, from[1] + ((control[1] - from[1]) * 2) / 3],
+    [to[0] + ((control[0] - to[0]) * 2) / 3, to[1] + ((control[1] - to[1]) * 2) / 3],
+    to,
+  ];
+}
+
+/** Fan lines and scalloped edges of one webbed wing part, as filled needle shapes. */
+function webShapes({ root, tips, hatchesBetween }) {
+  const shapes = [];
+  tips.forEach((tip) => shapes.push(taperedShape(sampleCurve(lineCurve(root, tip)), 2.6, PROFILES.swell)));
+  for (let index = 0; index < tips.length - 1; index += 1) {
+    const start = tips[index];
+    const end = tips[index + 1];
+    const middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+    const sag = [middle[0] + (root[0] - middle[0]) * SCALLOP_SAG, middle[1] + (root[1] - middle[1]) * SCALLOP_SAG];
+    const scallop = quadraticCurve(start, sag, end);
+    shapes.push(taperedShape(sampleCurve(scallop), 3, PROFILES.needle));
+    // Thin hatch lines from the root to the scallop edge give the wing its carved texture.
+    for (let hatch = 1; hatch <= hatchesBetween; hatch += 1) {
+      const edgePoint = cubicPoint(scallop, hatch / (hatchesBetween + 1));
+      shapes.push(taperedShape(sampleCurve(lineCurve(root, edgePoint), 0.15, 0.97), 1.4, PROFILES.needle));
+    }
+  }
+  return shapes;
+}
+
+function mirrorWeb(web) {
+  const mirror = ([x, y]) => [-x, y];
+  return { root: mirror(web.root), tips: web.tips.map(mirror), hatchesBetween: web.hatchesBetween };
+}
+
+/** SVG viewBox of the butterfly: left, top, width, height. */
+export const BUTTERFLY_VIEWBOX = [-320, -290, 640, 600];
+
+/**
+ * Draw the butterfly into a mask for the box grid. Thin lines get a stroke on top,
+ * so every line is at least about one box wide and still shows as dots.
+ * @param {string} pathData from buildSigilButterflyPath()
+ * @returns {ImageData}
+ */
+export function renderButterflyMask(pathData) {
+  const [left, top, width, height] = BUTTERFLY_VIEWBOX;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.translate(-left, -top);
+  const path = new Path2D(pathData);
+  context.fillStyle = '#ffffff';
+  context.strokeStyle = '#ffffff';
+  context.lineWidth = 4;
+  context.lineJoin = 'round';
+  context.fill(path);
+  context.stroke(path);
+  return context.getImageData(0, 0, width, height);
+}
+
 /** SVG path data of the whole butterfly, as one filled path. */
 export function buildSigilButterflyPath() {
   const shapes = [];
   WING_STROKES.forEach((stroke) => {
     shapes.push(...wingStrokeShapes(stroke), ...wingStrokeShapes(mirrorStroke(stroke)));
+  });
+  WING_WEBS.forEach((web) => {
+    shapes.push(...webShapes(web), ...webShapes(mirrorWeb(web)));
   });
   CENTER_STROKES.forEach((stroke) => {
     shapes.push(taperedShape(sampleCurve(stroke.curve), stroke.width, PROFILES.needle));
