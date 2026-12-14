@@ -25,11 +25,6 @@ const vec2 LIFE_TONE = vec2(0.6, 0.95);  // Game of Life glyphs: light gray to w
 const int BRUSH_REACH = 4;             // boxes on each side used to measure the wetness slope
 const float BRUSH_PUSH = 2.2;          // boxes a glyph moves per unit of wetness slope
 const float BRUSH_MAX_PUSH = 4.0;      // largest move in boxes
-// Leak: in some columns, glyphs drip down from the bottom of the hero letters.
-const int DRIP_MAX_CELLS = 20;
-const float DRIP_COLUMN_SHARE = 0.35;  // share of columns that drip
-const float DRIP_CYCLE = 4.0;          // seconds for one drip to grow, before the speed factor per column
-const vec2 DRIP_TONE = vec2(0.75, 1.0);
 
 vec4 cellData(vec2 cell) {
   vec2 dataCell = vec2(mod(cell.x, uGrid.x), mod(cell.y, uGrid.y));
@@ -50,22 +45,6 @@ float heroAt(vec2 viewportPoint) {
   vec2 heroUv = (viewportPoint - uHeroRect.xy) / uHeroRect.zw;
   vec2 inHero = step(vec2(0.0), heroUv) * step(heroUv, vec2(1.0));
   return inHero.x * inHero.y * step(0.5, texture2D(uHeroMask, heroUv).a);
-}
-
-// Drip strength 0..1: a letter above this cell leaks down; the drip grows, then starts again.
-float dripAt(vec2 cell, vec2 center) {
-  float columnSeed = glyphHash(cell.x * 12.9898 + 4.1);
-  if (columnSeed > DRIP_COLUMN_SHARE) return 0.0;
-  float phase = fract(uTime / (DRIP_CYCLE * (0.7 + columnSeed * 3.0)) + columnSeed * 7.0);
-  float dripLength = floor(phase * phase * float(DRIP_MAX_CELLS) * (0.4 + 0.6 * glyphHash(cell.x * 3.7)));
-  for (int offset = 1; offset <= DRIP_MAX_CELLS; offset++) {
-    float cellsUp = float(offset);
-    if (cellsUp > dripLength) break;
-    if (heroAt(center - vec2(0.0, cellsUp * uCellSize)) > 0.5) {
-      return 1.0 - cellsUp / (dripLength + 1.0);
-    }
-  }
-  return 0.0;
 }
 
 void main() {
@@ -103,7 +82,6 @@ void main() {
 
   vec2 center = (sourceCell + 0.5) * uCellSize - vec2(0.0, uScroll);
   float isText = heroAt(center) * step(seed, uIntro);
-  float drip = isText > 0.5 ? 0.0 : dripAt(sourceCell, center) * step(1.0, uIntro);
 
   vec3 color = background;
   if (isText > 0.5) {
@@ -111,10 +89,6 @@ void main() {
     float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, stir);
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
-  } else if (drip > 0.01) {
-    // Leak below the letters: a changing glyph that gets dimmer toward the tip of the drip.
-    float mask = glyphMask(glyphIndex(seed, uTime, HERO_CALM_RATE), glyphLocal) * box;
-    color = mix(background, vec3(glyphTone(seed, DRIP_TONE)), mask * drip);
   } else if (life > 0.01) {
     // Live Game of Life cells: a gray changing glyph with a short fading trail.
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), glyphLocal) * box;

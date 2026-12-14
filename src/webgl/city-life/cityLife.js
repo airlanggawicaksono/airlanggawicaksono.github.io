@@ -14,14 +14,15 @@ const LIFE_STEPS_PER_SECOND = 8;
 const MAX_AGE = 48;
 /** Share of all cells alive when the page opens. */
 const START_DENSITY = 0.05;
-const SPAWN_MIN_SECONDS = 1.2;
-const SPAWN_MAX_SECONDS = 3.0;
-const SOUP = { width: 10, height: 8, density: 0.3 };
-/** Share of spawns that are a block of random cells; the rest are single moving patterns. */
-const SOUP_SHARE = 0.5;
+/** New life starts at the edge of the hero letters this often, in seconds. */
+const TEXT_SPAWN_SECONDS = 0.12;
+/** Random tries to find a box on the edge of a letter for one spawn. */
+const TEXT_SPAWN_TRIES = 40;
+/** Share of text spawns that are a small burst (R-pentomino); the rest are gliders that fly away from the letter. */
+const TEXT_BURST_SHARE = 0.25;
 /** Share of the brightness a dead cell keeps per step. */
 const TRAIL_FADE = 0.5;
-const PATTERN_LIST = Object.values(PATTERNS);
+const EDGE_DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const INTRO_SECONDS = 1.2;
 
@@ -212,15 +213,53 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     material.uniforms.uCellSize.value = cellSize;
   }
 
-  function spawn() {
-    const { life } = state;
-    const left = Math.floor(Math.random() * life.columns);
-    const top = Math.floor(Math.random() * life.rows);
-    if (Math.random() < SOUP_SHARE) {
-      state.life = placeRandomSoup(life, left, top, SOUP.width, SOUP.height, SOUP.density, Math.random);
-    } else {
-      const pattern = PATTERN_LIST[Math.floor(Math.random() * PATTERN_LIST.length)];
-      state.life = placePattern(life, pattern, left, top, Math.random() < 0.5, Math.random() < 0.5);
+  /**
+   * True when the center of a box (page column and row) is inside a hero letter.
+   * @param {number} column
+   * @param {number} pageRow
+   * @param {DOMRect} rect hero element in viewport CSS pixels
+   */
+  function isTextCell(column, pageRow, rect) {
+    const x = (column + 0.5) * state.cellSize;
+    const y = (pageRow + 0.5) * state.cellSize - window.scrollY;
+    const u = (x - rect.left) / rect.width;
+    const v = (y - rect.top) / rect.height;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+    const { width, height, data } = hero.mask;
+    return data[(Math.floor(v * height) * width + Math.floor(u * width)) * 4 + 3] >= 128;
+  }
+
+  /**
+   * Start new life just outside the edge of a hero letter. Gliders fly away from the letter.
+   * @param {DOMRect} rect hero element in viewport CSS pixels
+   */
+  function spawnFromText(rect) {
+    const { cellSize, columns, rows } = state;
+    // The life grid only covers the screen, so skip while the hero text is scrolled away.
+    if (rect.bottom < 0 || rect.top > state.height || rect.width <= 0) return;
+    const firstColumn = Math.floor(rect.left / cellSize);
+    const firstRow = Math.floor((rect.top + window.scrollY) / cellSize);
+    const columnCount = Math.ceil(rect.width / cellSize);
+    const rowCount = Math.ceil(rect.height / cellSize);
+
+    for (let attempt = 0; attempt < TEXT_SPAWN_TRIES; attempt += 1) {
+      const column = firstColumn + Math.floor(Math.random() * columnCount);
+      const row = firstRow + Math.floor(Math.random() * rowCount);
+      if (!isTextCell(column, row, rect)) continue;
+      const [directionX, directionY] = EDGE_DIRECTIONS[Math.floor(Math.random() * EDGE_DIRECTIONS.length)];
+      if (isTextCell(column + directionX, row + directionY, rect)) continue;
+
+      const left = (((column + directionX * 2) % columns) + columns) % columns;
+      const top = (((row + directionY * 2) % rows) + rows) % rows;
+      if (Math.random() < TEXT_BURST_SHARE) {
+        state.life = placePattern(state.life, PATTERNS.rPentomino, left, top, Math.random() < 0.5, Math.random() < 0.5);
+      } else {
+        // The glider moves right and down; mirror it so it moves away from the letter.
+        const isFlippedX = directionX < 0 || (directionX === 0 && Math.random() < 0.5);
+        const isFlippedY = directionY < 0 || (directionY === 0 && Math.random() < 0.5);
+        state.life = placePattern(state.life, PATTERNS.glider, left, top, isFlippedX, isFlippedY);
+      }
+      return;
     }
   }
 
@@ -275,10 +314,11 @@ export function createCityLife({ glyphs, reducedMotion, hero, pixelRatio }) {
     uniforms.uIntro.value = Math.min(1, uniforms.uIntro.value + delta / INTRO_SECONDS);
     dryBrush(delta);
 
+    // Life always starts again from the letters, so the text keeps feeding the Game of Life.
     spawnTimer -= delta;
-    if (spawnTimer <= 0) {
-      spawn();
-      spawnTimer = SPAWN_MIN_SECONDS + Math.random() * (SPAWN_MAX_SECONDS - SPAWN_MIN_SECONDS);
+    if (uniforms.uIntro.value >= 1 && spawnTimer <= 0) {
+      spawnFromText(rect);
+      spawnTimer = TEXT_SPAWN_SECONDS;
     }
 
     const stepSeconds = 1 / LIFE_STEPS_PER_SECOND;
