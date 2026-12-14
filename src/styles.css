@@ -170,6 +170,16 @@ main,
   width: 100%;
 }
 
+/* Plain bio under the about text: the same pixel font, small, with room between lines so it stays readable. */
+.about-bio {
+  max-width: 640px;
+  margin: 24px 0 0;
+  font-family: var(--display);
+  font-size: clamp(10px, 0.9vw, 13px);
+  line-height: 2;
+  color: var(--muted);
+}
+
 /* About text: the grid draws it; the height comes from the text canvas (aspect-ratio set in src/main.js). */
 .about-type {
   width: min(31vw, 480px);
@@ -319,6 +329,10 @@ html {
   /* Phones: the butterfly stays on the right of the about text; both are smaller so they fit one row. */
   .about-type {
     width: 48vw;
+  }
+
+  .about-bio {
+    font-size: 9px;
   }
 
   .butterfly {
