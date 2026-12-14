@@ -144,7 +144,8 @@ main,
 
 /* Cybersigilism butterfly under the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(40vw, 460px);
+  /* Not wider than the text, so centering it under the text never pushes it past the left edge. */
+  width: min(32vw, 460px);
   height: auto;
   overflow: visible;
   color: var(--fg);
@@ -160,6 +161,14 @@ main,
 /* With WebGL the grid draws the butterfly as dots; the SVG only keeps its place in the layout. */
 .has-webgl .butterfly {
   visibility: hidden;
+}
+
+/* The block is as wide as the text; the butterfly is centered on the middle of the text. */
+.about-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 48px;
 }
 
 .about-type {
