@@ -5,7 +5,8 @@ import { createStage } from './webgl/stage.js';
 import { createCityLife } from './webgl/city-life/cityLife.js';
 import { createGlyphUniforms } from './webgl/shared/glyphAtlas.js';
 import { renderTextImage } from './lib/renderTextImage.js';
-import { buildSigilButterflyPath, renderButterflyMask } from './lib/sigilButterfly.js';
+import { renderSvgMask } from './lib/renderSvgMask.js';
+import butterflySvg from './assets/butterfly.svg?raw';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -20,17 +21,27 @@ const HERO_FONT = '400 200px "Press Start 2P"';
 /** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '0px';
 
+/** About text: normal smooth text that breaks into ASCII glyphs where the pointer passes. */
+const ABOUT_LINES = ['im like a concept', 'or smthn haha.', 'In between times', 'Above Space.'];
+/** Press Start 2P capitals are about 84px tall at 96px, so 88px keeps the rows close. */
+const ABOUT_LINE_HEIGHT = 88;
+const ABOUT_FONT = '400 96px "Press Start 2P"';
+
+/** Size of the butterfly drawing, the same as the width and height in src/assets/butterfly.svg. */
+const BUTTERFLY_WIDTH = 920;
+const BUTTERFLY_HEIGHT = 570;
+
 /** Fonts that canvas drawings need; canvas does not wait for web fonts by itself. */
-const CANVAS_FONTS = [HERO_FONT];
+const CANVAS_FONTS = [HERO_FONT, ABOUT_FONT];
 
 function loadCanvasFonts() {
   return Promise.all(CANVAS_FONTS.map((font) => document.fonts.load(font)));
 }
 
 async function main() {
-  // The SVG butterfly shows when WebGL is missing; with WebGL the grid draws it as dots.
-  const butterflyPath = buildSigilButterflyPath();
-  document.querySelector('#butterfly-path')?.setAttribute('d', butterflyPath);
+  // The SVG butterfly shows when WebGL is missing; with WebGL the grid draws it with glyphs.
+  const butterflyElement = document.querySelector('.butterfly');
+  butterflyElement.innerHTML = butterflySvg;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -50,14 +61,18 @@ async function main() {
   const heroMask = renderTextImage(HERO_LINES, HERO_LINE_HEIGHT, HERO_FONT, HERO_LETTER_SPACING);
   heroElement.style.aspectRatio = `${heroMask.width} / ${heroMask.height}`;
 
+  const aboutElement = document.querySelector('#about-type');
+  const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
+  aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
+
   document.documentElement.classList.add('has-webgl');
-  const butterflyElement = document.querySelector('.butterfly');
-  const butterflyMask = renderButterflyMask(butterflyPath);
+  const butterflyMask = await renderSvgMask(butterflySvg, BUTTERFLY_WIDTH, BUTTERFLY_HEIGHT);
 
   const grid = createCityLife({
     glyphs: createGlyphUniforms(),
     reducedMotion,
     hero: { element: heroElement, mask: heroMask },
+    about: { element: aboutElement, mask: aboutMask },
     butterfly: { element: butterflyElement, mask: butterflyMask },
     pixelRatio: stage.pixelRatio,
   });

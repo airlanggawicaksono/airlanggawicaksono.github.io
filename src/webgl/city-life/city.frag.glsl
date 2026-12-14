@@ -10,6 +10,8 @@ uniform float uScroll;        // page scroll in CSS pixels; the grid moves with 
 uniform vec4 uHeroRect;       // hero element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uButterflyMask; // butterfly coverage in alpha (smooth edges), rows from the top
 uniform vec4 uButterflyRect;  // butterfly element: left, top, width, height in viewport CSS pixels
+uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), rows from the top
+uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
 
@@ -27,6 +29,11 @@ const vec2 LIFE_TONE = vec2(0.28, 0.45); // Game of Life glyphs: dim gray, so th
 const int BRUSH_REACH = 4;             // boxes on each side used to measure the wetness slope
 const float BRUSH_PUSH = 2.2;          // boxes a glyph moves per unit of wetness slope
 const float BRUSH_MAX_PUSH = 4.0;      // largest move in boxes
+// About text: normal text where the paint is dry, scattered glyphs where the pointer passed.
+const float ABOUT_DISSOLVE_START = 0.02; // wetness where the text starts to break into glyphs
+const float ABOUT_DISSOLVE_FULL = 0.2;   // wetness where the text is only glyphs
+const float ABOUT_SCATTER = 3.0;         // largest random move of a glyph, in boxes
+const float ABOUT_TEXT_TONE = 1.0;       // brightness of the normal text
 
 vec4 cellData(vec2 cell) {
   vec2 dataCell = vec2(mod(cell.x, uGrid.x), mod(cell.y, uGrid.y));
@@ -47,6 +54,13 @@ float heroAt(vec2 viewportPoint) {
   vec2 heroUv = (viewportPoint - uHeroRect.xy) / uHeroRect.zw;
   vec2 inHero = step(vec2(0.0), heroUv) * step(heroUv, vec2(1.0));
   return inHero.x * inHero.y * step(0.5, texture2D(uHeroMask, heroUv).a);
+}
+
+// About text coverage 0..1 at a viewport point, with smooth edges.
+float aboutCoverage(vec2 viewportPoint) {
+  vec2 aboutUv = (viewportPoint - uAboutRect.xy) / uAboutRect.zw;
+  vec2 inAbout = step(vec2(0.0), aboutUv) * step(aboutUv, vec2(1.0));
+  return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
 }
 
 // Butterfly coverage 0..1 at a viewport point.
@@ -105,10 +119,23 @@ void main() {
   float isButterfly = step(0.15, butterflyInBox(center));
   float isText = max(heroAt(center), isButterfly) * step(seed, uIntro);
 
+  // About text breaks into glyphs where the paint is wet or the push is strong; each glyph jumps a random distance.
+  float dissolve = smoothstep(ABOUT_DISSOLVE_START, ABOUT_DISSOLVE_FULL, max(wetAt(cell), stir));
+  float seedHere = cellData(cell).b;
+  vec2 scatter = vec2(glyphHash(seedHere * 7.3 + 0.1), glyphHash(seedHere * 11.7 + 0.3)) - 0.5;
+  vec2 scatterCell = sourceCell + floor(scatter * ABOUT_SCATTER * dissolve + 0.5);
+  vec2 scatterCenter = (scatterCell + 0.5) * uCellSize - vec2(0.0, uScroll);
+  float isAboutGlyph = step(0.5, aboutCoverage(scatterCenter)) * step(0.01, dissolve);
+
   vec3 color = background;
   if (isText > 0.5) {
     // Hero text: a bright changing glyph; at the stroke edge it changes faster.
     float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, stir);
+    float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
+    color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
+  } else if (isAboutGlyph > 0.5) {
+    // Broken about text: bright glyphs that change fast while the paint is wet.
+    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, dissolve);
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
   } else if (life > 0.01) {
@@ -116,6 +143,11 @@ void main() {
     float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, LIFE_TONE)), mask * life);
   }
+
+  // Dry parts of the about text are normal smooth text, drawn over the boxes and the gaps.
+  vec2 viewportPoint = (device + 0.5) / uPixelRatio;
+  float aboutInk = aboutCoverage(viewportPoint) * (1.0 - dissolve);
+  color = mix(color, vec3(ABOUT_TEXT_TONE), aboutInk);
 
   gl_FragColor = vec4(color, 1.0);
 }

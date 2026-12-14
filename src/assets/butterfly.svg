@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="20 110 920 570" width="920" height="570" role="img" aria-label="Chrome tribal butterfly">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0.72" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#fbffff"/><stop offset=".13" stop-color="#c8e3f2"/><stop offset=".27" stop-color="#4c708b"/><stop offset=".39" stop-color="#122331"/><stop offset=".49" stop-color="#effbff"/><stop offset=".58" stop-color="#a3c7df"/><stop offset=".69" stop-color="#243b50"/><stop offset=".83" stop-color="#d9f0ff"/><stop offset="1" stop-color="#46637a"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff"/><stop offset=".26" stop-color="#a5c7dc"/><stop offset=".51" stop-color="#395369"/><stop offset=".7" stop-color="#f5fcff"/><stop offset="1" stop-color="#39566e"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0.75">
+      <stop stop-color="#142b40"/><stop offset=".22" stop-color="#92bbd6"/><stop offset=".4" stop-color="#fff"/><stop offset=".53" stop-color="#5d829e"/><stop offset=".7" stop-color="#101c2b"/><stop offset=".87" stop-color="#e5f6ff"/><stop offset="1" stop-color="#314b61"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0.5" y2="1">
+      <stop stop-color="#1a3044"/><stop offset=".22" stop-color="#e7f5ff"/><stop offset=".4" stop-color="#fff"/><stop offset=".58" stop-color="#769bb7"/><stop offset=".8" stop-color="#172c40"/><stop offset="1" stop-color="#6e8da4"/>
+    </linearGradient>
+    <g id="antenna">
+      <path d="M480 284 C466 267 442 240 416 215 Q433 198 410 153 Q426 166 429 191 C431 213 452 238 482 280 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="1.5"/>
+      <path d="M419 213 Q429 200 424 184 C431 212 443 229 463 252" fill="none" stroke="#e2f4ff" stroke-width="1.6"/>
+    </g>
+    <g id="upper-wing" stroke-linejoin="round">
+      <path d="M34 138 C121 107 223 130 327 195 C389 234 443 294 482 341 L470 352 Q444 333 414 328 C386 276 334 218 267 184 C207 153 165 139 145 155 Q133 165 128 181 C112 157 77 145 34 138 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="2"/>
+      <path d="M48 138 Q98 132 130 150 Q141 143 163 142 Q140 149 128 171 Q106 149 48 138 Z" fill="url(#blade)"/>
+      <path d="M39 137 C146 108 245 147 334 207 Q416 266 473 339" fill="none" stroke="#e6f7ff" stroke-width="2.5"/>
+      <path d="M153 146 C253 153 345 228 416 321 Q444 330 470 347" fill="none" stroke="#101c28" stroke-width="3"/>
+      <path d="M174 160 C244 165 317 215 355 267 Q369 287 379 312 Q365 304 350 313 Q343 323 352 333 C383 331 412 341 426 350 Q385 335 365 350 Q351 357 347 370 C341 345 329 335 316 345 Q308 352 308 367 Q278 350 249 315 Q271 329 282 325 C290 311 271 282 252 283 Q235 282 230 299 C204 275 175 239 143 194 Q187 245 211 254 C236 263 258 243 235 204 Q273 237 282 277 Q296 325 315 323 C334 322 341 300 313 267 Q318 247 283 218 Q275 210 262 209 C239 184 207 169 174 160 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="2"/>
+      <path d="M151 205 Q191 258 216 266 Q246 279 257 241 Q271 257 277 285 Q257 267 241 275 Q233 279 229 287 C199 260 174 234 151 205 Z" fill="url(#blade)"/>
+      <path d="M155 208 Q196 256 218 261 Q247 269 247 241" fill="none" stroke="#f3fbff" stroke-width="3"/>
+      <path d="M235 288 Q245 274 260 281 Q283 296 288 323 Q300 332 315 327" fill="none" stroke="#121f2c" stroke-width="3"/>
+      <path d="M282 332 Q301 338 311 333 Q338 319 332 299 Q344 305 354 304 Q341 313 343 329 Q333 330 323 337 Q304 338 300 355 Z" fill="url(#blade)"/>
+      <path d="M270 210 Q303 225 317 248 Q312 260 327 279 Q340 292 350 299" fill="none" stroke="#f4fbff" stroke-width="2"/>
+      <path d="M351 315 Q341 322 348 334 Q382 331 416 346" fill="none" stroke="#d8efff" stroke-width="2"/>
+      <path d="M252 317 Q279 336 286 331 Q301 336 307 348" fill="none" stroke="#d8f0ff" stroke-width="2"/>
+    </g>
+    <g id="lower-wing" stroke-linejoin="round">
+      <path d="M445 351 C394 346 351 389 331 447 C320 479 327 510 342 534 Q351 523 359 536 Q366 546 357 557 C363 582 382 631 418 660 C387 625 374 590 380 555 Q369 547 379 532 Q366 529 369 521 C354 523 346 514 344 500 C359 514 379 487 395 467 Q420 436 431 412 Q417 413 405 405 C420 401 438 382 449 362 Q422 388 412 388 Q402 385 408 371 C385 386 365 421 361 453 Q386 406 406 402 C408 421 391 453 372 475 C346 506 335 490 345 453 C361 404 394 367 445 351 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="2"/>
+      <path d="M431 354 C380 373 350 417 338 456 Q327 488 340 505 Q349 515 366 503" fill="none" stroke="#effaff" stroke-width="3.1"/>
+      <path d="M342 507 Q346 519 358 516 Q367 516 377 508 Q370 519 373 526 Q349 520 343 527 Q334 514 331 493 Z" fill="url(#blade)"/>
+      <path d="M360 554 Q369 558 375 548 Q369 581 389 617 Q367 586 360 554 Z" fill="url(#blade)"/>
+      <path d="M364 543 Q372 552 362 560 Q370 599 394 629" fill="none" stroke="#e3f4ff" stroke-width="1.8"/>
+      <path d="M367 442 Q384 403 401 399 Q411 393 420 398 Q431 387 440 372" fill="none" stroke="#e4f5ff" stroke-width="2"/>
+      <path d="M471 351 C451 374 426 412 414 448 Q405 484 403 517 C414 485 421 465 439 450 C440 419 454 387 481 362 Z" fill="url(#blade)" stroke="url(#edge)" stroke-width="1.6"/>
+      <path d="M469 360 Q435 399 424 437 Q414 466 409 490 Q424 458 434 451" fill="none" stroke="#e8f7ff" stroke-width="2"/>
+    </g>
+  </defs>
+  <g id="butterfly">
+    <use xlink:href="#antenna"/><use xlink:href="#antenna" transform="translate(960 0) scale(-1 1)"/>
+    <path d="M480 277 Q484 291 483 302 L490 312 L480 322 L470 312 L477 301 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="1.6"/>
+    <path d="M480 303 L485 312 L480 316 L475 312 Z" fill="#243e55"/>
+    <use xlink:href="#lower-wing"/><use xlink:href="#lower-wing" transform="translate(960 0) scale(-1 1)"/>
+    <use xlink:href="#upper-wing"/><use xlink:href="#upper-wing" transform="translate(960 0) scale(-1 1)"/>
+    <path d="M480 379 Q480 397 499 408 L494 444 Q482 474 480 546 Q476 478 465 445 L460 408 Q477 400 480 379 Z" fill="url(#body)" stroke="url(#edge)" stroke-width="1.5"/>
+    <path d="M465 410 Q480 416 495 410 L488 448 L480 475 L472 446 Z" fill="#eef8ff"/>
+    <path d="M480 477 L480 535 L474 477 Z" fill="#283e53"/>
+    <path d="M404 516 C408 452 439 391 478 344 C543 267 635 193 742 154 C649 197 576 260 518 320 C474 364 430 435 404 516 Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="1.8"/>
+    <path d="M407 502 C433 423 473 366 519 319 C576 260 645 204 735 160" fill="none" stroke="#e6f6ff" stroke-width="2.7"/>
+    <path d="M414 476 Q446 400 505 337 Q560 280 621 234" fill="none" stroke="#263b4e" stroke-width="2"/>
+  </g>
+</svg>

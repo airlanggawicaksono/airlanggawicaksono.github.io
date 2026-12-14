@@ -104,7 +104,8 @@ main,
   margin: 0;
 }
 
-.hero-type-text {
+.hero-type-text,
+.about-type-text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -132,28 +133,26 @@ main,
 /* About: heading, then plain text on the left and the butterfly on the right. */
 .about {
   position: relative;
-  min-height: 100vh;
   display: flex;
-  /* The text sits at the top of its section; the top padding keeps it below the fixed header. */
   align-items: flex-start;
   flex-direction: column;
-  gap: 48px;
-  padding: 120px var(--gutter) 160px;
+  /* Small gaps between sections: visible, but not a whole empty screen. */
+  padding: 72px var(--gutter) 40px;
+  scroll-margin-top: 40px;
 }
 
 /* Cybersigilism butterfly right of the about text: filled shapes that taper into needle points. */
 .butterfly {
-  width: min(22vw, 300px);
-  height: auto;
-  overflow: visible;
-  color: var(--fg);
+  width: min(30vw, 420px);
+  /* Same ratio as the drawing in src/assets/butterfly.svg (920 x 570). */
+  aspect-ratio: 920 / 570;
   pointer-events: none;
 }
 
-.butterfly path {
-  fill: currentColor;
-  fill-rule: nonzero;
-  stroke: none;
+.butterfly svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* With WebGL the grid draws the butterfly as dots; the SVG only keeps its place in the layout. */
@@ -170,17 +169,21 @@ main,
   width: 100%;
 }
 
-.about-text {
-  display: grid;
-  gap: 32px;
-}
-
-.about-block p {
+/* About text: the grid draws it; the height comes from the text canvas (aspect-ratio set in src/main.js). */
+.about-type {
+  width: min(31vw, 480px);
   margin: 0;
 }
 
-/* The about block is one text, smaller than the opening line of the introduction. */
-.about-text .about-lead {
+.no-webgl .about-type-text {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  font-family: var(--display);
   font-size: clamp(14px, 1.8vw, 28px);
   line-height: 1.6;
 }
@@ -219,11 +222,9 @@ html {
 /* Introduction: its own screen with the opening line and the role line, left aligned. */
 .intro {
   position: relative;
-  min-height: 100vh;
   display: grid;
-  /* The text starts at the top of its screen; the top padding keeps it below the fixed header. */
   align-items: start;
-  padding: 120px var(--gutter) 180px;
+  padding: 40px var(--gutter);
 }
 
 /* Wide enough that each line of the opening text stays on one row. */
@@ -256,12 +257,13 @@ html {
 /* Interest: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
 .research {
   position: relative;
-  min-height: 100vh;
-  padding: 120px var(--gutter) 180px;
+  /* The bottom padding keeps the last item clear of the fixed footer. */
+  padding: 40px var(--gutter) 200px;
+  scroll-margin-top: 40px;
 }
 
 .section-title {
-  margin: 0 0 40px;
+  margin: 0 0 20px;
   font-family: var(--display);
   font-size: clamp(14px, 1.4vw, 20px);
   font-weight: 400;
@@ -314,12 +316,12 @@ html {
   }
 
   /* Phones: the butterfly stays on the right of the about text; both are smaller so they fit one row. */
-  .about-text .about-lead {
-    font-size: 11px;
+  .about-type {
+    width: 48vw;
   }
 
   .butterfly {
-    width: min(36vw, 150px);
+    width: min(34vw, 140px);
   }
 
   /* A wider hero keeps each letter stroke thicker than one box, so no stroke falls between box centers. */
