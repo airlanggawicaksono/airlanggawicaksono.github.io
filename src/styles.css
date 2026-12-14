@@ -270,9 +270,8 @@ html {
 }
 
 
-/* Research, updates and writings: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
-.research,
-.journal {
+/* Interest: plain text over the grid; the bottom padding keeps it clear of the fixed footer. */
+.research {
   position: relative;
   min-height: 100vh;
   padding: 120px var(--gutter) 180px;
