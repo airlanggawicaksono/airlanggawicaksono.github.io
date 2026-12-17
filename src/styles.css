@@ -110,8 +110,8 @@ main,
 /* Tux left of the brand name (src/assets/tux.svg, boxicons, CC Attribution); white, with a black shadow over the glass. */
 .brand-logo {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 48px;
+  height: 48px;
   color: var(--fg);
   filter: drop-shadow(1px 1px 0 #000);
 }
@@ -525,8 +525,8 @@ html {
   }
 
   .brand-logo {
-    width: 20px;
-    height: 20px;
+    width: 32px;
+    height: 32px;
   }
 
   .topbar-col:nth-child(3) {
