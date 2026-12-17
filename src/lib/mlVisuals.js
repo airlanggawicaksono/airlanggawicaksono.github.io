@@ -13,6 +13,8 @@ const CELL_WIDTH = 10;
 const ROW_HEIGHT = 13;
 const FONT_SIZE = 9;
 const FRAME_MS = 80;
+/** Colors of the characters: plain white, and red for the part each visual is about (gradient, minima, negative curvature). */
+const COLORS = { white: '255, 255, 255', red: '255, 64, 64' };
 
 /** Gradient descent: one run lasts DESCENT_SECONDS, then a new run starts from another point. */
 const DESCENT_SECONDS = 7;
@@ -62,19 +64,21 @@ function createScreen(columns, rows) {
     rows,
     chars: Array.from({ length: rows }, () => Array(columns).fill(' ')),
     tones: Array.from({ length: rows }, () => Array(columns).fill(0)),
+    colors: Array.from({ length: rows }, () => Array(columns).fill('white')),
   };
 }
 
-function put(screen, x, y, char, tone) {
+function put(screen, x, y, char, tone, color = 'white') {
   const column = Math.round(x);
   const row = Math.round(y);
   if (column < 0 || row < 0 || column >= screen.columns || row >= screen.rows) return;
   screen.chars[row][column] = char;
   screen.tones[row][column] = tone;
+  screen.colors[row][column] = color;
 }
 
-function write(screen, x, y, text, tone) {
-  [...text].forEach((char, index) => put(screen, x + index, y, char, tone));
+function write(screen, x, y, text, tone, color = 'white') {
+  [...text].forEach((char, index) => put(screen, x + index, y, char, tone, color));
 }
 
 /** Non-convex loss for the descent visual: a bump in the middle, two basins and a bowl around them. */
@@ -110,13 +114,13 @@ function createCamera(screen, yaw, pitch, span, centerRow) {
 const createDepth = (screen) => Array.from({ length: screen.rows }, () => Array(screen.columns).fill(-Infinity));
 
 /** Put a character only where nothing closer to the camera is drawn yet. */
-function plotNearest(screen, depth, [column, row, near], char, tone) {
+function plotNearest(screen, depth, [column, row, near], char, tone, color = 'white') {
   const cellColumn = Math.round(column);
   const cellRow = Math.round(row);
   if (cellRow < 0 || cellRow >= screen.rows || cellColumn < 0 || cellColumn >= screen.columns) return;
   if (near <= depth[cellRow][cellColumn]) return;
   depth[cellRow][cellColumn] = near;
-  put(screen, cellColumn, cellRow, char, tone);
+  put(screen, cellColumn, cellRow, char, tone, color);
 }
 
 const formatPair = ([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`;
@@ -176,24 +180,26 @@ function drawGradient(screen, seconds) {
   }
 
   // Shadow of the path on the floor, the path on the surface, then the arrow at its head.
+  // The path and the gradient are red, so they stand out from the white surface.
   path.forEach(([x, y]) => {
     const [column, row] = camera(x, y, DESCENT_FLOOR);
-    put(screen, column, row, '+', 0.55);
+    put(screen, column, row, '+', 0.6, 'red');
   });
   path.forEach(([x, y]) => {
     const [column, row] = surfacePoint(x, y);
-    put(screen, column, row, 'o', 0.75);
+    put(screen, column, row, 'o', 0.95, 'red');
   });
   const [headColumn, headRow] = surfacePoint(theta[0], theta[1]);
   const [backColumn, backRow] = surfacePoint(previous[0], previous[1]);
-  put(screen, headColumn, headRow, steps > 0 ? arrowChar(headColumn - backColumn, headRow - backRow) : '@', 1);
+  put(screen, headColumn, headRow, steps > 0 ? arrowChar(headColumn - backColumn, headRow - backRow) : '@', 1, 'red');
 
-  // The update rule and the numbers of the current step.
+  // The update rule and the numbers of the current step; the gradient term is red like the path.
   const slope = descentGradient(previous[0], previous[1]);
-  write(screen, 0, 0, 'θ(t+1) = θ(t) - η∇F(θ(t))', 1);
-  write(screen, 0, 1, `θ(t)   ${formatPair(previous)}`, 0.7);
-  write(screen, 0, 2, `∇F     ${formatPair(slope)}`, 0.7);
-  write(screen, 0, 3, `η ${rate.toFixed(2)}  t ${steps}  F ${descentLoss(theta[0], theta[1]).toFixed(3)}`, 0.7);
+  write(screen, 0, 0, 'θ(t+1) = θ(t) - η', 1);
+  write(screen, 17, 0, '∇F(θ(t))', 1, 'red');
+  write(screen, 0, 1, `θ(t)   ${formatPair(previous)}`, 0.8);
+  write(screen, 0, 2, `∇F     ${formatPair(slope)}`, 1, 'red');
+  write(screen, 0, 3, `η ${rate.toFixed(2)}  t ${steps}  F ${descentLoss(theta[0], theta[1]).toFixed(3)}`, 0.8);
   write(screen, 0, screen.rows - 1, 'gradient descent', 0.5);
 }
 
@@ -221,16 +227,18 @@ function drawArcs(screen, seconds, words) {
     const height = Math.min(base - 2, Math.abs(dx) * 0.35 + 1);
     const steps = Math.ceil(Math.abs(dx) * 2) + 2;
     const char = share > 0.66 ? '*' : share > 0.33 ? '+' : '.';
+    // The strongest attention arc is red.
+    const color = share > 0.99 ? 'red' : 'white';
     for (let step = 0; step <= steps; step += 1) {
       const along = step / steps;
-      put(screen, centers[query] + dx * along, base - 1 - Math.sin(Math.PI * along) * height, char, 0.25 + 0.75 * share);
+      put(screen, centers[query] + dx * along, base - 1 - Math.sin(Math.PI * along) * height, char, 0.35 + 0.65 * share, color);
     }
   });
   words.forEach((word, index) => {
     const tone = index === query ? 1 : 0.4 + 0.5 * (strength.get(index) ?? 0);
     write(screen, starts[index], base, word, tone);
   });
-  put(screen, centers[query], base + 1, '^', 1);
+  put(screen, centers[query], base + 1, '^', 1, 'red');
   write(screen, 0, 0, 'token attention', 0.5);
 }
 
@@ -306,11 +314,13 @@ function drawSurface(screen, seconds) {
     }
   }
 
-  // Labels for the saddle and the two minima.
+  // Labels for the saddle and the two minima, in red. The saddle label sits below its point,
+  // the minimum labels above theirs, so the saddle label and the local minimum label never touch.
   SURFACE_POINTS.forEach((point) => {
     const [column, row] = project(point.x, 0, surfaceHeight(point.x, 0));
-    put(screen, column, row, 'x', 1);
-    write(screen, column + 1, row - 1, point.label, 0.85);
+    put(screen, column, row, 'x', 1, 'red');
+    const labelRow = point.label === 'saddle' ? row + 1 : row - 1;
+    write(screen, column - Math.floor(point.label.length / 2), labelRow, point.label, 1, 'red');
   });
 
   // The optimizer: gradient descent with momentum from the start point of this run.
@@ -327,10 +337,10 @@ function drawSurface(screen, seconds) {
   }
   path.forEach(([x, y]) => {
     const [column, row] = project(x, y, surfaceHeight(x, y));
-    put(screen, column, row, 'o', 0.6);
+    put(screen, column, row, 'o', 0.85, 'red');
   });
   const [ballColumn, ballRow] = project(position[0], position[1], surfaceHeight(position[0], position[1]));
-  put(screen, ballColumn, ballRow, '@', 1);
+  put(screen, ballColumn, ballRow, '@', 1, 'red');
 
   const slope = surfaceGradient(position[0], position[1]);
   write(screen, 0, screen.rows - 2, `z ${surfaceHeight(position[0], position[1]).toFixed(3)}  |grad| ${Math.hypot(...slope).toFixed(3)}`, 0.65);
@@ -339,9 +349,9 @@ function drawSurface(screen, seconds) {
 
 /** 3D cluster centers of the three languages in the embedding visual. */
 const EMBEDDING_CLUSTERS = [
-  { label: 'ID', char: 'i', center: [-0.6, -0.5, 0.4] },
-  { label: 'EN', char: 'e', center: [0.65, -0.3, -0.35] },
-  { label: 'DE', char: 'd', center: [0.05, 0.7, 0.3] },
+  { label: 'ID', char: 'i', center: [-0.6, -0.5, 0.4], color: 'red' },
+  { label: 'EN', char: 'e', center: [0.65, -0.3, -0.35], color: 'white' },
+  { label: 'DE', char: 'd', center: [0.05, 0.7, 0.3], color: 'white' },
 ];
 const EMBEDDING_POINTS = 12;
 
@@ -359,7 +369,7 @@ function drawEmbedding(screen, seconds) {
       const offset = [0, 1, 2].map((axis) => (noise(id + 200 + axis * 31) * 2 - 1) * 0.22);
       const position = [0, 1, 2].map((axis) => scatter[axis] + (cluster.center[axis] + offset[axis] - scatter[axis]) * gather);
       const projected = camera(...position);
-      plotNearest(screen, depth, projected, cluster.char, clamp(0.45 + 0.35 * gather + 0.2 * projected[2], 0.2, 1));
+      plotNearest(screen, depth, projected, cluster.char, clamp(0.6 + 0.3 * gather + 0.2 * projected[2], 0.4, 1), cluster.color);
     }
   });
 
@@ -376,7 +386,7 @@ function drawEmbedding(screen, seconds) {
   if (gather > 0.6) {
     EMBEDDING_CLUSTERS.forEach((cluster) => {
       const [column, row] = camera(...cluster.center);
-      write(screen, column - 0.5, row - 2, cluster.label, gather);
+      write(screen, column - 0.5, row - 2, cluster.label, gather, cluster.color);
     });
   }
   write(screen, 0, screen.rows - 1, 'embedding space (x, y, z)', 0.5);
@@ -416,12 +426,13 @@ function drawHessian(screen, seconds) {
     for (let column = 0; column < count; column += 1) {
       const value = matrix[row][column];
       const share = Math.abs(value) / top;
-      // Positive curvature uses the dense ramp; negative curvature uses dashes, dimmer.
-      const char = value >= 0 ? rampChar(share) : share > 0.5 ? '=' : '-';
-      const tone = (row === focus || column === focus ? 1 : 0.55) * (value >= 0 ? 1 : 0.7);
+      // Positive curvature is white, negative curvature is red; both use the dense ramp for the size.
+      const char = rampChar(Math.max(share, 0.15));
+      const tone = row === focus || column === focus ? 1 : 0.65;
+      const color = value >= 0 ? 'white' : 'red';
       for (let dy = 0; dy < cellHeight; dy += 1) {
         for (let dx = 0; dx < cellWidth - gap; dx += 1) {
-          put(screen, labelWidth + column * cellWidth + dx, row * cellHeight + dy, char, tone);
+          put(screen, labelWidth + column * cellWidth + dx, row * cellHeight + dy, char, tone, color);
         }
       }
     }
@@ -431,7 +442,9 @@ function drawHessian(screen, seconds) {
     put(screen, labelWidth + column * cellWidth + Math.floor((cellWidth - gap) / 2), footer, String(column + 1), column === focus ? 1 : 0.6);
   }
   const trace = matrix.reduce((sum, row, index) => sum + row[index], 0);
-  write(screen, 0, footer + 2, `hessian  trace ${trace.toFixed(2)}  eig ${largestEigenvalue(matrix).toFixed(2)}`, 0.6);
+  write(screen, 0, footer + 2, `hessian  trace ${trace.toFixed(2)}  eig ${largestEigenvalue(matrix).toFixed(2)}`, 0.8);
+  write(screen, 0, footer + 3, 'white +', 0.8);
+  write(screen, 9, footer + 3, 'red -', 1, 'red');
 }
 
 const DRAWERS = {
@@ -450,7 +463,7 @@ function paint(context, screen) {
     for (let column = 0; column < screen.columns; column += 1) {
       const char = screen.chars[row][column];
       if (char === ' ') continue;
-      context.fillStyle = `rgba(255, 255, 255, ${screen.tones[row][column]})`;
+      context.fillStyle = `rgba(${COLORS[screen.colors[row][column]]}, ${screen.tones[row][column]})`;
       context.fillText(char, column * CELL_WIDTH, row * ROW_HEIGHT + 2);
     }
   }

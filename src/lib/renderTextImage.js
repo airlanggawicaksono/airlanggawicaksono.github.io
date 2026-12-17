@@ -2,15 +2,16 @@
 const PADDING = 8;
 
 /**
- * Draw lines of white text, left aligned, on a transparent canvas that is as wide as the widest line.
+ * Draw lines of white text on a transparent canvas that is as wide as the widest line.
  * The width comes from the glyph ink box, so there is no empty space at the sides.
  * @param {string[]} lines
  * @param {number} lineHeight  canvas pixels per line
  * @param {string} font  CSS font shorthand
  * @param {string} letterSpacing  CSS length, for example "-16px"
+ * @param {'left' | 'right'} [align]  which edge the lines line up on
  * @returns {ImageData}
  */
-export function renderTextImage(lines, lineHeight, font, letterSpacing) {
+export function renderTextImage(lines, lineHeight, font, letterSpacing, align = 'left') {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -33,8 +34,11 @@ export function renderTextImage(lines, lineHeight, font, letterSpacing) {
   applyTextStyle(context);
 
   lines.forEach((line, index) => {
-    // Every line starts at the same left edge; the text element places the whole block on the page.
-    const x = PADDING + metrics[index].actualBoundingBoxLeft;
+    // Every line ink starts at the same left edge, or ends at the same right edge; the text element places the whole block on the page.
+    const x =
+      align === 'right'
+        ? canvas.width - PADDING - metrics[index].actualBoundingBoxRight
+        : PADDING + metrics[index].actualBoundingBoxLeft;
     context.fillText(line, x, lineHeight * (index + 0.5));
   });
   return context.getImageData(0, 0, canvas.width, canvas.height);

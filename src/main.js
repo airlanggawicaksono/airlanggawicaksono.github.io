@@ -10,6 +10,8 @@ import { renderSvgMask } from './lib/renderSvgMask.js';
 import butterflySvg from './assets/butterfly.svg?raw';
 import { startEvolution } from './lib/evolution.js';
 import { startMlVisuals } from './lib/mlVisuals.js';
+import { createPenguinSvg } from './lib/pixelPenguin.js';
+import { startPixelGlass } from './lib/pixelGlass.js';
 
 /**
  * Hero text, drawn on a canvas as wide as the text. The background boxes read this canvas,
@@ -58,6 +60,9 @@ async function main() {
   const evolutionCanvas = startEvolution(evolutionElement, reducedMotion);
   // ASCII machine learning visuals beside the CV sections; plain canvas text, so they work without WebGL.
   startMlVisuals(reducedMotion);
+  // Pixel penguin in the header brand and pixel glass in the corners; plain DOM and canvas, so they work without WebGL.
+  document.querySelector('.brand-logo').innerHTML = createPenguinSvg();
+  startPixelGlass(reducedMotion);
 
   let stage;
   try {
@@ -74,9 +79,12 @@ async function main() {
   const heroElement = document.querySelector('#hero-type');
   const heroMask = renderTextImage(HERO_LINES, HERO_LINE_HEIGHT, HERO_FONT, HERO_LETTER_SPACING);
   heroElement.style.aspectRatio = `${heroMask.width} / ${heroMask.height}`;
+  // The butterfly next to the hero text reads this ratio, so it is exactly as tall as the two text lines.
+  document.documentElement.style.setProperty('--hero-ratio', String(heroMask.width / heroMask.height));
 
   const aboutElement = document.querySelector('#about-type');
-  const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px');
+  // The about text sits on the right side of the page, so its lines end on the same right edge.
+  const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px', 'right');
   aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
 
   const endElement = document.querySelector('#end-type');

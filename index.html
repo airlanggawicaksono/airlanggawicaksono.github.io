@@ -9,7 +9,7 @@
     <canvas id="stage" aria-hidden="true"></canvas>
 
     <header class="topbar">
-      <a class="brand" href="#top">A. wicaksono<br />leksono. P.</a>
+      <a class="brand" href="#top"><span class="brand-logo" aria-hidden="true"></span><span>A. wicaksono<br />leksono. P.</span></a>
       <nav class="topbar-col" aria-label="Sections">
         <a href="#about">About me</a>
         <a href="#research">Interest</a>
@@ -26,9 +26,14 @@
 
     <main id="top">
       <section class="hero">
-        <h1 id="hero-type" class="hero-type">
-          <span class="hero-type-text">BEYOND WONDER</span>
-        </h1>
+        <!-- BEYOND WONDER with the butterfly on its right, as tall as the two text lines. -->
+        <div class="hero-row">
+          <h1 id="hero-type" class="hero-type">
+            <span class="hero-type-text">BEYOND WONDER</span>
+          </h1>
+          <!-- Chrome tribal butterfly from src/assets/butterfly.svg; src/main.js puts it here. -->
+          <div class="butterfly" aria-hidden="true"></div>
+        </div>
       </section>
 
       <!-- Introduction in the owner's own words: opening line and role, above Who is this guy ?. -->
@@ -42,28 +47,15 @@
 
       <section class="about" id="about">
         <h2 class="section-title">Who is this guy ?</h2>
-        <!-- Two columns: plain text on the left, the butterfly on the right. -->
         <div class="about-block">
+          <!-- Placeholder for the owner's photo; replace the div with an img when the photo is ready. -->
+          <div class="about-photo" aria-hidden="true"><span>[ photo ]</span></div>
           <div class="about-column">
             <p id="about-type" class="about-type">
               <span class="about-type-text">im like a concept<br />or smthn haha.<br />In between times<br />Above Space.</span>
             </p>
           </div>
-
-          <!-- Chrome tribal butterfly from src/assets/butterfly.svg; src/main.js puts it here. -->
-          <div class="butterfly" aria-hidden="true"></div>
         </div>
-
-        <!-- Timeline from the CV; items alternate between the left and the right side. -->
-        <ol class="timeline">
-          <li><time>2018 - 2022</time>Studied computational and applied mathematics at ITS Surabaya.</li>
-          <li><time>2019 - 2022</time>Built websites in Malang, including What’s On Malang with 400+ daily users.</li>
-          <li><time>2022</time>Joined Mantera Studio Research Lab. Now leads its engineering.</li>
-          <li><time>2024 - 2025</time>Master of Artificial Intelligence at UGM.</li>
-          <li><time>2025</time>Led the ML work of a national grant on mental health screening.</li>
-          <li><time>2026</time>First author at SemEval-2026 and BEA 2026. Researches edge models at UGM.</li>
-        </ol>
-
       </section>
 
       <!-- CV sections from the owner's CV. Publications are complete; experience and projects are short. -->
