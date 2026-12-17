@@ -10,7 +10,7 @@ import { renderSvgMask } from './lib/renderSvgMask.js';
 import butterflySvg from './assets/butterfly.svg?raw';
 import { startEvolution } from './lib/evolution.js';
 import { startMlVisuals } from './lib/mlVisuals.js';
-import { createPenguinSvg } from './lib/pixelPenguin.js';
+import tuxSvg from './assets/tux.svg?raw';
 import { startPixelGlass } from './lib/pixelGlass.js';
 
 /**
@@ -60,8 +60,8 @@ async function main() {
   const evolutionCanvas = startEvolution(evolutionElement, reducedMotion);
   // ASCII machine learning visuals beside the CV sections; plain canvas text, so they work without WebGL.
   startMlVisuals(reducedMotion);
-  // Pixel penguin in the header brand and pixel glass in the corners; plain DOM and canvas, so they work without WebGL.
-  document.querySelector('.brand-logo').innerHTML = createPenguinSvg();
+  // Tux in the header brand and pixel glass in the corners; plain DOM and canvas, so they work without WebGL.
+  document.querySelector('.brand-logo').innerHTML = tuxSvg;
   startPixelGlass(reducedMotion);
 
   let stage;

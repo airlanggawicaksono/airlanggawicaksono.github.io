@@ -107,11 +107,13 @@ main,
   image-rendering: pixelated;
 }
 
-/* Pixel penguin left of the brand name; 16 x 18 pixels, 1.5 screen pixels per pixel. */
+/* Tux left of the brand name (src/assets/tux.svg, boxicons, CC Attribution); white, with a black shadow over the glass. */
 .brand-logo {
   flex: none;
-  width: 24px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
+  color: var(--fg);
+  filter: drop-shadow(1px 1px 0 #000);
 }
 
 .brand-logo svg {
@@ -523,8 +525,8 @@ html {
   }
 
   .brand-logo {
-    width: 16px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 
   .topbar-col:nth-child(3) {
