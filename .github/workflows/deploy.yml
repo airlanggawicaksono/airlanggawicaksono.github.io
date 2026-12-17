@@ -1,9 +1,9 @@
-# Build the site with Vite and publish dist/ to GitHub Pages on every push to site-v2.
+# Build the site with Vite and publish dist/ to GitHub Pages on every push to main.
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [site-v2]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
