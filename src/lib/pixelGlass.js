@@ -30,9 +30,9 @@ const SIDE_STOPS = [LIGHT_GREY, MID_GREY, DARK_GREY];
 const STEP_DROP = 2;
 
 /** Fog drift speed in panes per second, and how often the panes are redrawn. */
-const DRIFT_X = 1.4;
-const DRIFT_Y = 0.7;
-const FRAMES_PER_SECOND = 12;
+const DRIFT_X = 4;
+const DRIFT_Y = 2;
+const FRAMES_PER_SECOND = 20;
 
 /** Seeded random numbers, so the same layout always gives the same panes. */
 function createRandom(seed) {
