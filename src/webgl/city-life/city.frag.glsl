@@ -131,7 +131,12 @@ void main() {
   float isButterfly = step(0.15, butterflyInBox(center));
   // The evolution figure also uses the hero glyphs, so it walks as changing ASCII characters.
   float isEvolution = step(0.4, evolutionCoverage(center));
-  float isText = max(max(heroAt(center), isButterfly), isEvolution) * step(seed, uIntro);
+  // Sample narrow strokes per pixel, but fill them with the same changing glyphs as on desktop.
+  vec2 viewportPoint = (device + 0.5) / uPixelRatio;
+  vec2 heroPoint = uHeroRect.w < 16.0 * uCellSize
+    ? viewportPoint + (sourceCell - cell) * uCellSize
+    : center;
+  float isText = max(max(heroAt(heroPoint), isButterfly), isEvolution) * step(seed, uIntro);
 
   // About text breaks into glyphs where the paint is wet or the push is strong; each glyph jumps a random distance.
   float dissolve = smoothstep(ABOUT_DISSOLVE_START, ABOUT_DISSOLVE_FULL, max(wetAt(cell), stir));
@@ -165,12 +170,6 @@ void main() {
   }
 
   // Dry parts of the about text are normal smooth text, drawn over the boxes and the gaps.
-  vec2 viewportPoint = (device + 0.5) / uPixelRatio;
-  // When a font pixel is smaller than a grid cell, sampling just the cell center drops strokes.
-  // Read the hero mask per pixel at that size and retain the same per-cell reveal.
-  if (uHeroRect.w < 16.0 * uCellSize) {
-    color = mix(color, vec3(1.0), heroAt(viewportPoint) * step(seed, uIntro));
-  }
   float aboutInk = aboutCoverage(viewportPoint) * (1.0 - dissolve);
   color = mix(color, vec3(ABOUT_TEXT_TONE), aboutInk);
   // A box that has gone out shows only the empty box.
