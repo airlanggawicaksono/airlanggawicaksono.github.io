@@ -69,12 +69,13 @@ function createMaskTexture(image, filter) {
  *           hero: { element: HTMLElement, mask: ImageData },
  *           about: { element: HTMLElement, mask: ImageData },
  *           butterfly: { element: Element, mask: ImageData },
- *           evolution: { element: HTMLElement, canvas: HTMLCanvasElement }, pixelRatio: number }} options
+ *           evolution: { element: HTMLElement, canvas: HTMLCanvasElement },
+ *           leave: () => number, pixelRatio: number }} options
+ * leave returns the page leave progress 0..1 (src/lib/pageLeave.js); at 1 every glyph is gone.
+ * beforeFrame runs first in every frame (the eased page scroll), so the grid reads this frame's scroll position.
  * The about text is drawn as normal smooth text; under wet paint it breaks into scattered glyphs.
  */
-export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, evolution, end, pixelRatio }) {
-  // Closing title under the film strip; smooth edges, the shader picks the boxes it covers.
-  const endMask = createMaskTexture(end.mask, LinearFilter);
+export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, evolution, leave, beforeFrame, pixelRatio }) {
   // The evolution canvas changes every frame; rows stay top first, like the other masks.
   const evolutionMask = new CanvasTexture(evolution.canvas);
   evolutionMask.flipY = false;
@@ -107,11 +108,10 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
       uAboutRect: { value: new Vector4(0, 0, 1, 1) },
       uEvolutionMask: { value: evolutionMask },
       uEvolutionRect: { value: new Vector4(0, 0, 1, 1) },
-      uEndMask: { value: endMask },
-      uEndRect: { value: new Vector4(0, 0, 1, 1) },
       uButterflyRect: { value: new Vector4(0, 0, 1, 1) },
       uIntro: { value: reducedMotion ? 1 : 0 },
       uTime: { value: 0 },
+      uLeave: { value: 0 },
     },
   });
   const mesh = new Mesh(new PlaneGeometry(1, 1), material);
@@ -326,6 +326,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
 
   /** @param {import('../stage.js').FrameState} frame */
   function update({ time, delta, viewport }) {
+    beforeFrame();
     // Round the box to whole device pixels; on 125% or 150% screen scaling a CSS size would give uneven gaps.
     const targetCellSize = viewport.width < NARROW_WIDTH ? CELL_SIZE_NARROW : CELL_SIZE;
     const cellDevice = Math.max(3, Math.round(targetCellSize * pixelRatio));
@@ -347,6 +348,7 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
     uniforms.uBufferHeight.value = Math.floor(viewport.height * pixelRatio);
     uniforms.uScroll.value = window.scrollY;
     uniforms.uTime.value = time;
+    uniforms.uLeave.value = leave();
 
     const rect = hero.element.getBoundingClientRect();
     uniforms.uHeroRect.value.set(rect.left, rect.top, rect.width, rect.height);
@@ -357,8 +359,6 @@ export function createCityLife({ glyphs, reducedMotion, hero, about, butterfly, 
     uniforms.uAboutRect.value.set(aboutRect.left, aboutRect.top, aboutRect.width, aboutRect.height);
     const evolutionRect = evolution.element.getBoundingClientRect();
     uniforms.uEvolutionRect.value.set(evolutionRect.left, evolutionRect.top, evolutionRect.width, evolutionRect.height);
-    const endRect = end.element.getBoundingClientRect();
-    uniforms.uEndRect.value.set(endRect.left, endRect.top, endRect.width, endRect.height);
     // Upload the new frame only while the animation is on screen.
     if (evolutionRect.bottom > 0 && evolutionRect.top < viewport.height) evolutionMask.needsUpdate = true;
 

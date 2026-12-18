@@ -33,9 +33,11 @@ const STEP_DROP = 2;
 const DRIFT_X = 4;
 const DRIFT_Y = 2;
 const FRAMES_PER_SECOND = 20;
+/** The glass mask is redrawn only when the page leave progress moves by one of these steps. */
+const LEAVE_STEPS = 40;
 
 /** Seeded random numbers, so the same layout always gives the same panes. */
-function createRandom(seed) {
+export function createRandom(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -202,16 +204,38 @@ function buildPanel(element, spec, cell, screen) {
   const mask = `url(${maskCanvas.toDataURL()})`;
   style.webkitMaskImage = mask;
   style.maskImage = mask;
+  // Every pane goes out at its own random point of the page leave (setLeave below).
+  const leaveRandom = createRandom(spec.seed * 7919);
+  panes.forEach((pane) => {
+    pane.leaveThreshold = leaveRandom();
+  });
 
   const canvas = createCanvas(columns * cell.device, rows * cell.device);
   element.replaceChildren(canvas);
-  return { canvas, context: canvas.getContext('2d'), panes, seed: spec.seed, size: cell.device };
+  return { canvas, context: canvas.getContext('2d'), panes, seed: spec.seed, size: cell.device, element, maskCanvas, maskContext };
 }
 
-/** Draw every pane of a panel at a time in seconds; panes on text always use time 0, so they never change. */
-function drawPanel(panel, time) {
+/** Redraw the blur mask with only the panes that have not gone out at this page leave progress. */
+function applyPanelMask(panel, leave) {
+  const { maskCanvas, maskContext } = panel;
+  maskContext.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+  panel.panes.forEach((pane) => {
+    if (pane.leaveThreshold < leave) return;
+    maskContext.fillRect(pane.x, pane.y, panel.size - 1, panel.size - 1);
+  });
+  const mask = `url(${maskCanvas.toDataURL()})`;
+  panel.element.style.webkitMaskImage = mask;
+  panel.element.style.maskImage = mask;
+}
+
+/**
+ * Draw every pane of a panel at a time in seconds; panes on text always use time 0, so they never change.
+ * Panes whose leave threshold is below the page leave progress are gone and are not drawn.
+ */
+function drawPanel(panel, time, leave) {
   panel.context.clearRect(0, 0, panel.canvas.width, panel.canvas.height);
   panel.panes.forEach((pane) => {
+    if (pane.leaveThreshold < leave) return;
     const shift = pane.still ? 0 : time;
     const smooth = smoothNoise(pane.column + shift * DRIFT_X, pane.row + shift * DRIFT_Y, panel.seed);
     paintPane(panel.context, pane, panel.size, smooth);
@@ -221,6 +245,7 @@ function drawPanel(panel, time) {
 /**
  * Add the glass staircases under the header and footer texts and on both sides. Redraws on resize.
  * @param {boolean} reducedMotion  true: draw once, no drifting fog
+ * @returns {{ setLeave: (progress: number) => void }}  page leave progress 0..1; at 1 every pane is gone
  */
 export function startPixelGlass(reducedMotion) {
   const header = document.querySelector('.topbar');
@@ -234,6 +259,9 @@ export function startPixelGlass(reducedMotion) {
     return element;
   });
   let panels = [];
+  /** Page leave progress, in steps of 1 / LEAVE_STEPS, and the fog time of the last drawing. */
+  let leave = 0;
+  let lastTime = 0;
 
   const textBoxesOf = (parent) =>
     [...parent.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width > 0);
@@ -269,8 +297,24 @@ export function startPixelGlass(reducedMotion) {
     ];
     const screen = { width, height, textBoxes: [...headerBoxes, ...footerBoxes] };
     panels = specs.map((spec, index) => buildPanel(elements[index], spec, cell, screen));
-    panels.forEach((panel) => drawPanel(panel, 0));
+    panels.forEach((panel) => {
+      if (leave > 0) applyPanelMask(panel, leave);
+      drawPanel(panel, lastTime, leave);
+    });
   }
+
+  /** Page leave (src/lib/pageLeave.js): panes go out one by one in random order as progress goes 0..1. */
+  const api = {
+    setLeave(progress) {
+      const stepped = Math.round(Math.min(1, Math.max(0, progress)) * LEAVE_STEPS) / LEAVE_STEPS;
+      if (stepped === leave) return;
+      leave = stepped;
+      panels.forEach((panel) => {
+        applyPanelMask(panel, leave);
+        drawPanel(panel, lastTime, leave);
+      });
+    },
+  };
 
   layout();
   let resizeFrame = 0;
@@ -281,15 +325,17 @@ export function startPixelGlass(reducedMotion) {
   // The header and footer sizes change when the pixel font arrives.
   document.fonts.ready.then(layout);
 
-  if (reducedMotion) return;
+  if (reducedMotion) return api;
   // The fog drifts at a low frame rate; the browser pauses this loop while the tab is hidden.
   let lastDraw = 0;
   function animate(now) {
     if (now - lastDraw >= 1000 / FRAMES_PER_SECOND) {
       lastDraw = now;
-      panels.forEach((panel) => drawPanel(panel, now / 1000));
+      lastTime = now / 1000;
+      panels.forEach((panel) => drawPanel(panel, lastTime, leave));
     }
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
+  return api;
 }

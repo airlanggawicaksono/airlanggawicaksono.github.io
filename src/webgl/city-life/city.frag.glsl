@@ -14,10 +14,9 @@ uniform sampler2D uAboutMask; // about text coverage in alpha (smooth edges), ro
 uniform vec4 uAboutRect;      // about element: left, top, width, height in viewport CSS pixels
 uniform sampler2D uEvolutionMask; // evolution animation frame, coverage in alpha, rows from the top
 uniform vec4 uEvolutionRect;  // evolution element: left, top, width, height in viewport CSS pixels
-uniform sampler2D uEndMask;   // closing title coverage in alpha (smooth edges), rows from the top
-uniform vec4 uEndRect;        // closing title element: left, top, width, height in viewport CSS pixels
 uniform float uIntro;         // 0..1, hero cells appear when their seed is below this value
 uniform float uTime;
+uniform float uLeave;         // 0..1 page leave progress; a box goes out when its seed is below this value
 
 varying vec2 vUv;
 
@@ -38,6 +37,8 @@ const float ABOUT_DISSOLVE_START = 0.02; // wetness where the text starts to bre
 const float ABOUT_DISSOLVE_FULL = 0.2;   // wetness where the text is only glyphs
 const float ABOUT_SCATTER = 3.0;         // largest random move of a glyph, in boxes
 const float ABOUT_TEXT_TONE = 1.0;       // brightness of the normal text
+// Page leave: boxes whose seed is just above uLeave scramble fast before they go out.
+const float LEAVE_SCRAMBLE_BAND = 0.15;
 
 vec4 cellData(vec2 cell) {
   vec2 dataCell = vec2(mod(cell.x, uGrid.x), mod(cell.y, uGrid.y));
@@ -65,13 +66,6 @@ float aboutCoverage(vec2 viewportPoint) {
   vec2 aboutUv = (viewportPoint - uAboutRect.xy) / uAboutRect.zw;
   vec2 inAbout = step(vec2(0.0), aboutUv) * step(aboutUv, vec2(1.0));
   return inAbout.x * inAbout.y * texture2D(uAboutMask, aboutUv).a;
-}
-
-// Closing title coverage 0..1 at a viewport point.
-float endCoverage(vec2 viewportPoint) {
-  vec2 endUv = (viewportPoint - uEndRect.xy) / uEndRect.zw;
-  vec2 inEnd = step(vec2(0.0), endUv) * step(endUv, vec2(1.0));
-  return inEnd.x * inEnd.y * texture2D(uEndMask, endUv).a;
 }
 
 // Evolution animation coverage 0..1 at a viewport point.
@@ -136,8 +130,7 @@ void main() {
   // The butterfly uses the same changing glyphs as the hero text, so both are drawn by the same branch.
   float isButterfly = step(0.15, butterflyInBox(center));
   // The evolution figure also uses the hero glyphs, so it walks as changing ASCII characters.
-  // The thin cursive strokes use a low threshold, so the signature does not break into gaps.
-  float isEvolution = max(step(0.4, evolutionCoverage(center)), step(0.25, endCoverage(center)));
+  float isEvolution = step(0.4, evolutionCoverage(center));
   float isText = max(max(heroAt(center), isButterfly), isEvolution) * step(seed, uIntro);
 
   // About text breaks into glyphs where the paint is wet or the push is strong; each glyph jumps a random distance.
@@ -148,27 +141,40 @@ void main() {
   vec2 scatterCenter = (scatterCell + 0.5) * uCellSize - vec2(0.0, uScroll);
   float isAboutGlyph = step(0.5, aboutCoverage(scatterCenter)) * step(0.01, dissolve);
 
+  // Page leave: every box goes out in random order (its own seed); boxes about to go out scramble first.
+  float leaveOn = step(0.001, uLeave);
+  float gone = step(seedHere, uLeave) * leaveOn;
+  float leaving = (1.0 - smoothstep(0.0, LEAVE_SCRAMBLE_BAND, seedHere - uLeave)) * leaveOn;
+
   vec3 color = background;
   if (isText > 0.5) {
     // Hero text: a bright changing glyph; at the stroke edge it changes faster.
-    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, stir);
+    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, max(stir, leaving));
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
   } else if (isAboutGlyph > 0.5) {
     // Broken about text: bright glyphs that change fast while the paint is wet.
-    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, dissolve);
+    float rate = mix(HERO_CALM_RATE, HERO_SCRAMBLE_RATE, max(dissolve, leaving));
     float mask = glyphMask(glyphIndex(seed, uTime, rate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, HERO_TONE)), mask);
   } else if (life > 0.01) {
     // Live Game of Life cells: a gray changing glyph with a short fading trail.
-    float mask = glyphMask(glyphIndex(seed, uTime, LIFE_GLYPH_RATE), glyphLocal) * box;
+    float lifeRate = mix(LIFE_GLYPH_RATE, HERO_SCRAMBLE_RATE, leaving);
+    float mask = glyphMask(glyphIndex(seed, uTime, lifeRate), glyphLocal) * box;
     color = mix(background, vec3(glyphTone(seed, LIFE_TONE)), mask * life);
   }
 
   // Dry parts of the about text are normal smooth text, drawn over the boxes and the gaps.
   vec2 viewportPoint = (device + 0.5) / uPixelRatio;
+  // When a font pixel is smaller than a grid cell, sampling just the cell center drops strokes.
+  // Read the hero mask per pixel at that size and retain the same per-cell reveal.
+  if (uHeroRect.w < 16.0 * uCellSize) {
+    color = mix(color, vec3(1.0), heroAt(viewportPoint) * step(seed, uIntro));
+  }
   float aboutInk = aboutCoverage(viewportPoint) * (1.0 - dissolve);
   color = mix(color, vec3(ABOUT_TEXT_TONE), aboutInk);
+  // A box that has gone out shows only the empty box.
+  color = mix(color, background, gone);
 
   gl_FragColor = vec4(color, 1.0);
 }

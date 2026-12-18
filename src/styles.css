@@ -116,10 +116,16 @@ main,
   filter: drop-shadow(1px 1px 0 #000);
 }
 
-.brand-logo svg {
+.brand-logo svg,
+.brand-logo canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* The pixel Tux from src/main.js: 24 x 24 canvas pixels, scaled up without smoothing. */
+.brand-logo canvas {
+  image-rendering: pixelated;
 }
 
 .brand {
@@ -136,12 +142,20 @@ main,
 /* Hero: ASCII text in the center, a small text in the bottom left corner. */
 .hero {
   /* Width of the hero text; the butterfly width follows from it (see .hero .butterfly). */
-  --hero-width: min(50vw, 780px);
+  --hero-width: min(66vw, 1120px);
   position: relative;
   height: 100vh;
   display: grid;
   place-items: center;
+  align-content: center;
+  row-gap: 24px;
   padding: 120px var(--gutter);
+}
+
+.hero-note {
+  margin: 0;
+  font: clamp(18px, 2vw, 28px)/1.2 var(--mono);
+  text-align: center;
 }
 
 /* The hero text on the left, the butterfly on the right. */
@@ -162,8 +176,7 @@ main,
 }
 
 .hero-type-text,
-.about-type-text,
-.end-type-text {
+.about-type-text {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -172,7 +185,9 @@ main,
   white-space: nowrap;
 }
 
-.no-webgl .hero-type-text {
+.hero-type-text > span { display: block; }
+
+html:not(.has-webgl) .hero-type-text {
   position: static;
   display: block;
   width: auto;
@@ -181,7 +196,7 @@ main,
   clip-path: none;
   white-space: normal;
   font-family: var(--display);
-  font-size: clamp(24px, 8vw, 140px);
+  font-size: clamp(12px, calc(var(--hero-width) / 13), 90px);
   font-weight: 400;
   line-height: 1;
   text-align: center;
@@ -217,26 +232,26 @@ main,
   visibility: hidden;
 }
 
-/* The about block: the photo on the left, the about text on the right. */
+/* The about block: the about text on the left, right under the heading, and the photo on the right. */
 .about-block {
   display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   align-items: start;
   gap: clamp(16px, 3vw, 48px);
   width: 100%;
 }
 
-/* Photo placeholder: an empty framed box with a small label, until the real photo is added. */
+/* The owner's photo: cropped to a 4:5 frame so the layout does not change with the source size.
+   No border: src/lib/pixelPhotoEdge.js masks the edge into random boxes, and a straight border would hide that. */
 .about-photo {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
-  border: 1px dashed var(--muted);
-  background: var(--bg);
-  font-family: var(--display);
-  font-size: 10px;
-  color: var(--muted);
+  object-fit: cover;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
 }
 
 /* Plain bio under the about text: the same pixel font, small, with room between lines so it stays readable. */
@@ -249,10 +264,10 @@ main,
   color: var(--muted);
 }
 
-/* About text on the right side of the page: the grid draws it; the height comes from the text canvas (aspect-ratio set in src/main.js). */
+/* About text right under the heading: the grid draws it; the height comes from the text canvas (aspect-ratio set in src/main.js). */
 .about-type {
   width: min(31vw, 480px);
-  margin: 0 0 0 auto;
+  margin: 0;
 }
 
 .no-webgl .about-type-text {
@@ -266,7 +281,6 @@ main,
   font-family: var(--display);
   font-size: clamp(14px, 1.8vw, 28px);
   line-height: 1.6;
-  text-align: right;
 }
 
 /* Footer: stays at the bottom of the screen while the page scrolls, like the header. */
@@ -358,22 +372,94 @@ html {
   height: 100%;
 }
 
-/* Closing title under the film strip, centered; the grid draws it, the height comes from the text canvas. */
-.end-type {
-  width: min(56vw, 620px);
-  margin: 32px auto 0;
+/* Closing line under the film strip: small pixel text, centered. */
+.evolution-note {
+  margin: 32px 0 0;
+  font-family: var(--display);
+  font-size: clamp(10px, 1.2vw, 16px);
+  line-height: 1.6;
+  text-align: center;
+  color: var(--fg);
 }
 
-.no-webgl .end-type-text {
-  position: static;
+/* Page leave (src/lib/pageLeave.js): the header columns and the footer text break into boxes that go out one by one
+   (src/lib/pixelDissolve.js sets their mask). The pixel glass removes its own panes (src/lib/pixelGlass.js).
+   The brand with the name and Tux stays. */
+.topbar-col,
+.bottombar p {
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* When the page has left, the hidden links can no longer be clicked. */
+.page-left .topbar-col,
+.page-left .bottombar,
+.page-left .pixel-glass {
+  visibility: hidden;
+}
+
+/* Keep the original background visible through both the section and its canvas. */
+.next-page {
+  --study-height: 100vh;
+  --study-height: 100dvh;
+  position: relative;
+  display: flow-root;
+}
+
+.circuit-scene {
+  position: sticky;
+  top: 0;
+  height: var(--study-height);
+  margin-bottom: calc(-1 * var(--study-height));
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.circuit-scene canvas {
+  position: absolute;
+  inset: 0;
   display: block;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-  font-family: 'Great Vibes', cursive;
-  font-size: clamp(48px, 9vw, 120px);
-  text-align: center;
+  width: 100%;
+  height: 100%;
+}
+
+.particle-study {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: var(--study-height);
+  padding: 0 max(var(--gutter), 5vw);
+}
+
+.particle-study > div { width: min(38vw, 42rem); }
+/* The first screen reaches the pedestrian; the following distance drives the scan. */
+.scan-study {
+  display: block;
+  min-height: calc(2.2 * var(--study-height));
+}
+.scan-study > div {
+  margin-left: auto;
+  position: sticky;
+  top: 0;
+  height: var(--study-height);
+  display: grid;
+  align-content: center;
+}
+.scan-study p { margin: 1rem 0; color: var(--muted); }
+.scan-study small { font: 14px/1.3 var(--mono); color: #aaa; }
+
+.particle-study h2 {
+  margin: 0;
+  font: normal clamp(1rem, 2.15vw, 2.4rem)/1.55 var(--display);
+}
+
+@media (max-width: 760px) {
+  .particle-study { align-content: start; padding-top: max(18dvh, 76px); }
+  .particle-study > div { width: min(80%, 28rem); }
+  .scan-study { padding-top: 0; }
+  .scan-study > div { align-content: start; padding-top: max(18dvh, 76px); }
 }
 
 /* With WebGL the grid draws the figure with glyphs; the canvas only feeds it. */

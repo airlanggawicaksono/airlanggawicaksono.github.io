@@ -27,14 +27,15 @@
 
     <main id="top">
       <section class="hero">
-        <!-- BEYOND WONDER with the butterfly on its right, as tall as the two text lines. -->
+        <!-- The canvas and static heading share the same two lines. -->
         <div class="hero-row">
           <h1 id="hero-type" class="hero-type">
-            <span class="hero-type-text">BEYOND WONDER</span>
+            <span class="hero-type-text"><span>UNDER</span> <span>CONSTRUCTION</span></span>
           </h1>
           <!-- Chrome tribal butterfly from src/assets/butterfly.svg; src/main.js puts it here. -->
           <div class="butterfly" aria-hidden="true"></div>
         </div>
+        <p class="hero-note">but anyways look at these cool ass animations</p>
       </section>
 
       <!-- Introduction in the owner's own words: opening line and role, above Who is this guy ?. -->
@@ -49,13 +50,13 @@
       <section class="about" id="about">
         <h2 class="section-title">Who is this guy ?</h2>
         <div class="about-block">
-          <!-- Placeholder for the owner's photo; replace the div with an img when the photo is ready. -->
-          <div class="about-photo" aria-hidden="true"><span>[ photo ]</span></div>
           <div class="about-column">
             <p id="about-type" class="about-type">
               <span class="about-type-text">im like a concept<br />or smthn haha.<br />In between times<br />Above Space.</span>
             </p>
           </div>
+          <!-- The owner's childhood photo, resized to 640px wide in public/photo.jpg. -->
+          <img class="about-photo" src="/photo.jpg" alt="The site owner as a toddler, waving at the camera" loading="lazy" />
         </div>
       </section>
 
@@ -196,10 +197,25 @@
       <!-- Evolution animation at the bottom of the page; src/lib/evolution.js draws it, the grid shows it as glyphs. -->
       <section class="evolution" aria-label="A film strip of galloping horses with jockeys moves right to left, after The Horse in Motion by Eadweard Muybridge">
         <div id="evolution-stage" class="evolution-stage" aria-hidden="true"></div>
-        <!-- Closing title like an old film, in a cursive signature drawn with glyphs. -->
-        <p id="end-type" class="end-type">
-          <span class="end-type-text">The End</span>
-        </p>
+        <!-- Closing line under the film strip, in place of the old "The End" title. -->
+        <p class="evolution-note">wanna know more ? scroll then haha.</p>
+      </section>
+
+      <!-- New page after the page leave transition (src/lib/pageLeave.js). -->
+      <section class="next-page" id="next" aria-label="Neural network and point-cloud scan">
+        <div class="circuit-scene" aria-hidden="true"></div>
+        <article class="particle-study">
+          <div>
+            <h2>Under construction</h2>
+          </div>
+        </article>
+        <article class="particle-study scan-study" id="scan" aria-label="Scroll to scan a street from the sidewalk">
+          <div>
+            <h2>Under construction</h2>
+            <p>Scroll to scan the street.</p>
+            <small>Figure adapted from <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> · © 2017 Cesium · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+          </div>
+        </article>
       </section>
     </main>
 
