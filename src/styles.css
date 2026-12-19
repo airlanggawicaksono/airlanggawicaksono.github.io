@@ -148,14 +148,7 @@ main,
   display: grid;
   place-items: center;
   align-content: center;
-  row-gap: 24px;
   padding: 120px var(--gutter);
-}
-
-.hero-note {
-  margin: 0;
-  font: clamp(18px, 2vw, 28px)/1.2 var(--mono);
-  text-align: center;
 }
 
 /* The hero text on the left, the butterfly on the right. */
