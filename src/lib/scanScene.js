@@ -1,5 +1,4 @@
 /** A pedestrian on the near sidewalk of a two-lane street. All coordinates are world units; Y is up. */
-import pedestrian from '../assets/pedestrian-points.json' with { type: 'json' };
 import { createRandom } from './pixelGlass.js';
 
 import { STREET, sampleParkedCar } from './streetSurfaces.js';
@@ -51,16 +50,26 @@ export function createScanScene() {
     origin=[0,0,0];object=-2;
   }
 
-  // A posed mesh sampled by area, with a normal-based shade. Credit is linked in the scene.
-  object=-1;
-  const height=.43, angle=.48, c=Math.cos(angle), s=Math.sin(angle);
-  // The source is already sampled uniformly by triangle area. Keep a sparse subset;
-  // the renderer further separates projected dots at the actual display size.
-  for(let i=0;i<pedestrian.length;i+=16){
-    const x=pedestrian[i]*height/1000, z=pedestrian[i+2]*height/1000;
-    grain(x*c+z*s,CURB+pedestrian[i+1]*height/1000,z*c-x*s,3+pedestrian[i+3]);
+  // Sample a walking silhouette independently of the park's random sequence.
+  object=PEDESTRIAN;
+  const bodyRandom=createRandom(137);
+  function bodyPart(x,y,z,width,height,depth,tilt,count) {
+    for(let i=0;i<count;i++) {
+      const up=2*bodyRandom()-1, angle=TAU*bodyRandom(), ring=Math.sqrt(1-up*up);
+      const side=width*ring*Math.cos(angle), forward=depth*ring*Math.sin(angle);
+      grain(x+side,CURB+y+height*up*Math.cos(tilt)-forward*Math.sin(tilt),
+        z+height*up*Math.sin(tilt)+forward*Math.cos(tilt), up>.4 ? 4 : 3);
+    }
   }
-  object=-2;
+  bodyPart(0,.393,.008,.028,.036,.030,0,90);
+  bodyPart(0,.286,0,.055,.086,.033,.08,240);
+  bodyPart(0,.205,0,.041,.038,.032,0,70);
+  for(const side of [-1,1]) {
+    bodyPart(side*.023,.109,side*.022,.020,.105,.023,-side*.23,120);
+    bodyPart(side*.023,.014,side*.046+.010,.019,.013,.031,0,40);
+    bodyPart(side*.057,.271,-side*.019,.014,.065,.016,side*.33,70);
+  }
+  object=DETAIL;
 
   // Both curbs follow the same bend. The near footpath widens into a small sitting area
   // west of the pedestrian; its outer edge is also the planting line for the shrubs.
