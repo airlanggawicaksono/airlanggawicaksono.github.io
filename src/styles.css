@@ -259,11 +259,13 @@ html:not(.has-webgl) .hero-type-text {
 
 /* About text right under the heading: the grid draws it; the height comes from the text canvas (aspect-ratio set in src/main.js). */
 .about-type {
-  width: min(31vw, 480px);
+  width: min(100%, 1080px);
   margin: 0;
 }
 
-.no-webgl .about-type-text {
+.about-type-text > span { display: block; }
+
+html:not(.has-webgl) .about-type-text {
   position: static;
   display: block;
   width: auto;
@@ -311,14 +313,16 @@ html {
 .intro {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(26vw, 320px));
+  column-gap: clamp(12px, 3vw, 48px);
   align-items: start;
+  scroll-margin-top: 80px;
   padding: 40px var(--gutter);
 }
 
-/* Wide enough that each line of the opening text stays on one row. */
-.intro-head {
-  max-width: min(100%, 1200px);
-}
+/* Put the role and photo on the same grid row, regardless of the title height. */
+.intro-head { display: contents; }
+.intro-head > h1 { grid-column: 1; grid-row: 1; margin-bottom: 32px; }
 
 .intro p {
   margin: 0;
@@ -332,13 +336,17 @@ html {
 }
 
 /* The bio sits under the role line; .intro p removes margins, so the gap is set here. */
+.intro .about-photo { grid-column: 2; grid-row: 2 / 4; }
+
 .intro .about-bio {
+  grid-column: 1;
   margin-top: 24px;
 }
 
 /* The role line looks like the header text: small, uppercase, muted. */
 .intro .about-role {
-  margin-top: 32px;
+  grid-column: 1;
+  grid-row: 2;
   font-size: 18px;
   line-height: 1.3;
   letter-spacing: 0.04em;
@@ -514,6 +522,11 @@ html {
   text-align: right;
 }
 
+@media (width > 760px) {
+  #experience, #education { padding-inline-end: calc(var(--gutter) * 2); }
+  :is(#experience, #education) > .cv-list { justify-self: end; }
+}
+
 #experience .cv-visual,
 #education .cv-visual {
   justify-self: start;
@@ -628,18 +641,9 @@ html {
     display: none;
   }
 
-  /* Phones: a smaller about text and bio, the photo above the text. */
-  .about-type {
-    width: 48vw;
-  }
-
-  .about-block {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .about-photo {
-    max-width: 200px;
-  }
+  /* Keep the photo next to the role and the bio full width below them. */
+  .intro .about-photo { grid-row: 2; }
+  .intro .about-bio { grid-column: 1 / -1; }
 
   .about-bio {
     font-size: 9px;
