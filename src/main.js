@@ -27,10 +27,8 @@ const HERO_FONT = '400 200px "Press Start 2P"';
 /** Press Start 2P is a pixel font with its own spacing; the canvas width follows the text. */
 const HERO_LETTER_SPACING = '0px';
 
-/** About text: normal smooth text that breaks into ASCII glyphs where the pointer passes. */
-const ABOUT_LINES = ['im like a concept', 'or smthn haha.', 'In between times', 'Above Space.'];
-/** Press Start 2P capitals are about 84px tall at 96px, so 88px keeps the rows close. */
-const ABOUT_LINE_HEIGHT = 88;
+/** Leave space between the introduction's three lines, including descenders. */
+const ABOUT_LINE_HEIGHT = 132;
 const ABOUT_FONT = '400 96px "Press Start 2P"';
 
 /** Size of the butterfly drawing, the same as the width and height in src/assets/butterfly.svg. */
@@ -119,8 +117,8 @@ async function main() {
   document.documentElement.style.setProperty('--hero-ratio', String(heroMask.width / heroMask.height));
 
   const aboutElement = document.querySelector('#about-type');
-  // The about text sits right under its heading, so its lines start on the same left edge as the heading.
-  const aboutMask = renderTextImage(ABOUT_LINES, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px', 'left');
+  const aboutLines = Array.from(aboutElement.querySelectorAll('.about-type-text > span'), line => line.textContent);
+  const aboutMask = renderTextImage(aboutLines, ABOUT_LINE_HEIGHT, ABOUT_FONT, '0px', 'left');
   aboutElement.style.aspectRatio = `${aboutMask.width} / ${aboutMask.height}`;
 
   document.documentElement.classList.add('has-webgl');
